@@ -53,6 +53,29 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700;colo
 kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:600 14px Fredoka,sans-serif;box-shadow:0 2px 0 #7a2034}
 .note{font-size:13px;opacity:.65;margin-top:10px;max-width:70ch}
 @media(max-width:600px){.hud b{font-size:24px}.bar{width:90px}}
+/* HUD v2 */
+.hud{background:#03121873;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid #ffffff1f;border-radius:18px;padding:10px 14px 12px;min-width:210px;font-size:13px}
+.dist{display:flex;align-items:baseline;gap:4px}.dist b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}.dist>span{opacity:.8}
+.dist em{font-style:normal;font-size:12px;font-weight:700;background:var(--blood);padding:2px 9px;border-radius:999px;margin-left:auto;align-self:center}
+.prog{height:4px;background:#ffffff1a;border-radius:3px;margin:7px 0 6px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f3dca4,#ffd76e);transition:width .2s linear}
+.meter{display:flex;align-items:center;gap:8px;margin-top:6px;color:#8ff4ff}.meter svg{width:16px;height:16px;fill:currentColor;flex:none}
+.meter .bar{width:160px;height:9px;border:1px solid #ffffff22}.meter.on .bar{box-shadow:0 0 12px 1px #7ff}
+.dngm{color:#ff7a8a}.dngm.hot .bar{animation:hot .45s ease-in-out infinite alternate}.dngm.hot svg{animation:hot2 .45s ease-in-out infinite alternate}
+@keyframes hot{to{box-shadow:0 0 14px 3px #ff3a5a}}@keyframes hot2{to{transform:scale(1.25)}}
+.hud .stats{display:flex;align-items:center;margin-top:8px;opacity:.95}
+.pearl{display:inline-block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#cdefff 55%,#6aa9c8);margin-right:6px;box-shadow:0 0 6px #bff}
+.sep{display:inline-block;width:1px;height:12px;background:#fff4;margin:0 9px}
+#pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:19px;white-space:nowrap;text-shadow:0 2px 8px #000d;animation:pop 1.1s ease-out forwards}
+.pop.p{color:#c8f6ff}.pop.c{color:#fff1a0}.pop.h{color:#ff9aa8}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-220%) scale(1)}}
+.card{max-width:560px;width:100%}
+.tips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:-6px 0 22px;font-size:14px;opacity:.92}
+.tips span{display:inline-flex;align-items:center}.tips i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}.tj{background:#ffd76e}.td{background:var(--blood)}
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 8px}
+.sgrid div{background:#ffffff0f;border:1px solid #ffffff1c;border-radius:14px;padding:10px 6px}.sgrid b{display:block;font-size:28px;line-height:1.1;color:var(--sand);font-variant-numeric:tabular-nums}.sgrid span{font-size:13px;opacity:.75}
+.nb{display:inline-block;background:var(--eye);color:#1a2a00;font-weight:700;padding:4px 14px;border-radius:999px;margin-top:12px;box-shadow:0 0 20px #d9ff6a66}.nb[hidden]{display:none}
+@media(max-width:600px){.hud{min-width:0;padding:8px 10px}.meter .bar{width:100px}.dist b{font-size:26px}.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -63,10 +86,14 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
   <canvas id="c" tabindex="0"></canvas>
   <div id="warn"></div>
   <div id="lvl"></div>
-  <div class="hud"><div><b id="dist">0</b> m</div>
-    <div class="row"><span>Boost</span><div class="bar"><i id="bst"></i></div></div>
-    <div class="row"><span>Serpent</span><div class="bar dng"><i id="dng"></i></div></div>
-    <div class="stats">Best <span id="bs">0</span> m · Pearls <span id="pl">0</span></div></div>
+  <div id="pops"></div>
+  <div class="hud">
+    <div class="dist"><b id="dist">0</b><span>m</span><em id="lvChip">Level 1</em></div>
+    <div class="prog" aria-label="Progress to next level"><i id="prog"></i></div>
+    <div class="meter" id="bstm" aria-label="Boost"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><div class="bar"><i id="bst"></i></div></div>
+    <div class="meter dngm" id="dngm" aria-label="Serpent distance"><svg viewBox="0 0 24 24"><path d="M1 12s4.5-7 11-7 11 7 11 7-4.5 7-11 7S1 12 1 12zm11 4.5c1.4 0 2.2-2 2.2-4.5S13.4 7.5 12 7.5 9.8 9.5 9.8 12s.8 4.5 2.2 4.5z"/></svg><div class="bar dng"><i id="dng"></i></div></div>
+    <div class="stats"><span class="pearl"></span><span id="pl">0</span><span class="sep"></span>Best&nbsp;<span id="bs">0</span>&nbsp;m</div>
+  </div>
   <div class="touch">
     <div class="g"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
     <div class="g"><button data-k="boost" aria-label="Bubble boost">⚡</button><button data-k="jump" aria-label="Jump">⤒</button></div>
@@ -74,14 +101,16 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
   <button class="ic" id="muteBtn" aria-label="Mute sound" hidden>♪</button>
   <button class="ic" id="pauseBtn" aria-label="Pause" hidden>❚❚</button>
   <div class="pause" id="pause" hidden><div><div class="logo" style="font-size:clamp(36px,6vw,60px);animation:none">Paused</div><p class="tag">It's waiting for you too.</p><button class="btn" id="resume">Keep driving</button></div></div>
-  <div class="start" id="over" hidden><div><div class="logo" style="font-size:clamp(36px,7vw,72px)">It got you</div><p class="tag" id="overT"></p><button class="btn" id="again">Run again</button></div></div>
-  <div class="start" id="start"><div><div class="logo">Bubblebay</div><p class="tag">Something ancient woke up beneath the town. Floor it in the Clamcar and don't let it catch you.</p><button class="btn" id="play">Run</button><div class="best" id="bestT"></div></div></div>
+  <div class="start" id="over" hidden><div class="card"><div class="logo" style="font-size:clamp(36px,7vw,72px)">It got you</div><div class="nb" id="newBest" hidden>New best run!</div>
+    <div class="sgrid"><div><b id="oD">0</b><span>metres</span></div><div><b id="oL">1</b><span>level</span></div><div><b id="oP">0</b><span>pearls</span></div><div><b id="oC">0</b><span>close calls</span></div></div>
+    <p class="best" id="overT"></p><button class="btn" id="again">Run again</button></div></div>
+  <div class="start" id="start"><div><div class="logo">Bubblebay</div><p class="tag">Something ancient woke up beneath the town. Floor it in the Clamcar and don't let it catch you.</p><div class="tips"><span><i class="tj"></i>Jump the yellow</span><span><i class="td"></i>Dodge the red</span><span><span class="pearl"></span>Pearls refill boost</span></div><button class="btn" id="play">Run</button><div class="best" id="bestT"></div></div></div>
 </div>
 <div class="legend">
   <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd> steer</span><span><kbd>Shift</kbd> bubble boost</span><span><kbd>Space</kbd> jump</span>
   <span><kbd>P</kbd> pause</span><span><kbd>M</kbd> sound on or off</span><span><kbd>G</kbd> water effects on or off</span><span><kbd>Enter</kbd> run again</span>
 </div>
-<p class="note">You drive toward the camera, so trouble comes from the bottom of the screen. Yellow warnings mean jump, red ones mean steer around. Hitting anything slows you down and lets it close in. The road starts almost empty and gets busier every 500 m. Let it get too close and its jaws start snapping at you. Pearls refill your boost.</p>
+<p class="note">You drive toward the camera, so trouble comes from the bottom of the screen. Yellow warnings mean jump, red ones mean steer around. Hitting anything slows you down and lets it close in. The road starts almost empty and gets busier every 500 m. Let it get too close and its jaws start snapping at you. Pearls refill your boost, and close calls and clean jumps top it up too.</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -270,12 +299,11 @@ const sus={y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0};let lastV=20,steerVis=0;
 const spring=(key,vkey,target,dt,k=140,d=13)=>{sus[vkey]+=((target-sus[key])*k-sus[vkey]*d)*dt;sus[key]+=sus[vkey]*dt};
 // Sand spray from the wheels
 const dustMs=[mat(0xe8d19a),mat(0xd2b67c)],dustG=keep(new T.TetrahedronGeometry(.24)),dust=[];
-function puff(x,y,z,vx,vy,vz,big){const d=dust.length>110?dust.shift():new T.Mesh(dustG,dustMs[dust.length%2]);if(!d.parent)scene.add(d);
-  d.position.set(x,y,z);d.userData={v:new T.Vector3(vx,vy,vz),life:big?1.2:.8,max:big?1.2:.8,w:Math.random()*10};d.visible=true;dust.push(d)}
+function puff(x,y,z,vx,vy,vz,big){dustPS.spawn({x,y,z,vx,vy:vy*.55,vz,gr:-1.6,dr:2.3,life:(big?1.4:.9)*(.8+Math.random()*.4),s0:big?1.2:.7,s1:big?3.8:2.6,r:1,g:.94,b:.8,a:big?.6:.5,fl:.25})}
 // Drifting specks in the water, so speed reads even on an empty road
 const MOTES=420,mp=new Float32Array(MOTES*3);for(let i=0;i<MOTES;i++){mp[i*3]=(Math.random()-.5)*70;mp[i*3+1]=Math.random()*22;mp[i*3+2]=25-Math.random()*115}
 const moteGeo=new T.BufferGeometry();moteGeo.setAttribute('position',new T.BufferAttribute(mp,3));
-const motes=new T.Points(moteGeo,new T.PointsMaterial({color:0xcff6ff,size:.2,transparent:true,opacity:.65,depthWrite:false}));scene.add(motes);
+const motes=new T.Points(moteGeo,new T.PointsMaterial({color:0xbff0ff,size:.42,map:makeTex('soft'),transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}));scene.add(motes);
 const camSm=new T.Vector3(0,9.5,0),lookSm=new T.Vector3(0,4,0);let baseFov=64;
 
 // ---- The serpent ----
@@ -346,19 +374,41 @@ function spawnRow(z){const R=rules(lvlOf(z)),free=[0,1,2,3,4].sort(()=>Math.rand
   for(let k=0;k<n;k++){const li=free.pop();makeOb(LANES[li]+(Math.random()-.5)*1.4,z,Math.random()<R.jump)}
   if(Math.random()<.5){const li=free[Math.floor(Math.random()*free.length)];for(let k=0;k<4;k++)makePearl(LANES[li],z+3+k*3)}}
 
-// Bubbles: see-through middles with an iridescent, soap-film rim
-const bubM=new T.ShaderMaterial({uniforms:{uTime:U.uTime},transparent:true,depthWrite:false,
-  vertexShader:`varying vec3 vN;varying vec3 vV;varying vec3 vP;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vP=position;gl_Position=projectionMatrix*mv;}`,
-  fragmentShader:`uniform float uTime;varying vec3 vN;varying vec3 vV;varying vec3 vP;
-    void main(){float f=1.-abs(dot(vN,vV));float rim=pow(f,2.2);
-      vec3 film=.5+.5*cos(6.28318*(f*1.4+vP.y*.8+uTime*.25+vec3(0.,.33,.67)));
-      float spec=pow(max(dot(reflect(-vV,vN),normalize(vec3(.3,1.,.4))),0.),40.);
-      vec3 col=mix(vec3(.85,1.,1.),film,.55)*rim+spec;gl_FragColor=vec4(col,clamp(rim*.9+spec+.06,0.,1.));}`});
-
-
-const bubGeo=new T.SphereGeometry(.3,8,6);const bubbles=[];
-function bubble(x,y,z,big){const b=bubbles.length>260?bubbles.shift():new T.Mesh(bubGeo,bubM);if(!b.parent)scene.add(b);
-  b.position.set(x+(Math.random()-.5),y,z+(Math.random()-.5));b.userData={v:2+Math.random()*3,life:2.5};b.scale.setScalar(big?1.6:.6+Math.random());bubbles.push(b)}
+// ---- Particles: soft sprites drawn as GPU points, simulated in plain arrays ----
+function makeTex(kind){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  if(kind==='soft'){const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.35,'rgba(255,255,255,.6)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,64,64)}
+  else if(kind==='bubble'){const q=g.createRadialGradient(32,32,16,32,32,31);q.addColorStop(0,'rgba(255,255,255,.05)');q.addColorStop(.7,'rgba(255,255,255,.22)');q.addColorStop(.9,'rgba(255,255,255,.95)');q.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=q;g.beginPath();g.arc(32,32,31,0,7);g.fill();g.fillStyle='rgba(255,255,255,.95)';g.beginPath();g.ellipse(23,21,7,3.6,-.7,0,7);g.fill();g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(42,43,2.4,0,7);g.fill()}
+  else{const q=g.createRadialGradient(32,32,0,32,32,13);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,64,64);
+    for(const [w,h] of [[64,4],[4,64]]){const l=g.createRadialGradient(32,32,0,32,32,32);l.addColorStop(0,'rgba(255,255,255,.95)');l.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=l;g.fillRect(32-w/2,32-h/2,w,h)}}
+  return new T.CanvasTexture(c)}
+const PU={uScale:{value:400},uFogN:{value:scene.fog.near},uFogF:{value:scene.fog.far},uFogC:{value:scene.fog.color}};
+function PS(max,tex,add){const pos=new Float32Array(max*3),col=new Float32Array(max*4),sz=new Float32Array(max),geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('col',new T.BufferAttribute(col,4));geo.setAttribute('size',new T.BufferAttribute(sz,1));
+  const m=new T.ShaderMaterial({uniforms:Object.assign({tex:{value:tex},uAdd:{value:add?1:0}},PU),transparent:true,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending,
+    vertexShader:`attribute float size;attribute vec4 col;uniform float uScale,uFogN,uFogF;varying vec4 vC;varying float vF;
+      void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(256.,size*uScale/max(.5,-mv.z));gl_Position=projectionMatrix*mv;vC=col;vF=smoothstep(uFogN,uFogF,-mv.z);}`,
+    fragmentShader:`uniform sampler2D tex;uniform vec3 uFogC;uniform float uAdd;varying vec4 vC;varying float vF;
+      void main(){vec4 t=texture2D(tex,gl_PointCoord);float a=vC.a*t.a*(1.-vF*(uAdd>.5?1.:.5));vec3 c=vC.rgb*t.rgb;if(uAdd<.5)c=mix(c,uFogC,vF*.8);if(a<.004)discard;gl_FragColor=vec4(c,a);}`});
+  const pts=new T.Points(geo,m);pts.frustumCulled=false;scene.add(pts);
+  const P=[];for(let i=0;i<max;i++)P.push({on:false});let h=0;
+  return{spawn(o){const p=P[h];h=(h+1)%max;p.on=true;p.age=0;p.x=o.x;p.y=o.y;p.z=o.z;p.vx=o.vx||0;p.vy=o.vy||0;p.vz=o.vz||0;p.life=o.life||1;p.s0=o.s0||.5;p.s1=o.s1===undefined?p.s0:o.s1;
+      p.r=o.r===undefined?1:o.r;p.g=o.g===undefined?1:o.g;p.b=o.b===undefined?1:o.b;p.a=o.a===undefined?1:o.a;p.gr=o.gr||0;p.dr=o.dr||0;p.wa=o.wa||0;p.ph=Math.random()*6.28;p.fl=o.fl;p.die=o.die},
+    clear(){for(const p of P)p.on=false},
+    update(dt){let n=0;for(const p of P){if(!p.on)continue;p.age+=dt;if(p.age>=p.life){p.on=false;if(p.die)p.die(p);continue}
+      const k=p.age/p.life,d=Math.exp(-p.dr*dt);p.vy+=p.gr*dt;p.vx*=d;p.vy*=d;p.vz*=d;
+      p.x+=(p.vx+Math.sin(p.age*5+p.ph)*p.wa)*dt;p.y+=p.vy*dt;p.z+=(p.vz+Math.cos(p.age*4+p.ph)*p.wa*.6)*dt;if(p.fl!==undefined&&p.y<p.fl){p.y=p.fl;p.vy=Math.abs(p.vy)*.2}
+      pos[n*3]=p.x;pos[n*3+1]=p.y;pos[n*3+2]=p.z;sz[n]=p.s0+(p.s1-p.s0)*k;
+      col[n*4]=p.r;col[n*4+1]=p.g;col[n*4+2]=p.b;col[n*4+3]=p.a*Math.min(1,k*7)*(1-k*k);n++}
+      geo.setDrawRange(0,n);geo.attributes.position.needsUpdate=geo.attributes.col.needsUpdate=geo.attributes.size.needsUpdate=true}}}
+const texSoft=makeTex('soft'),texBub=makeTex('bubble'),texStar=makeTex('star');
+const bubPS=PS(600,texBub,false),dustPS=PS(360,texSoft,false),glowPS=PS(500,texSoft,true),starPS=PS(260,texStar,true);
+const RND=()=>Math.random();
+function popFx(p){for(let i=0;i<4;i++)starPS.spawn({x:p.x,y:p.y,z:p.z,vx:(RND()-.5)*3,vy:(RND()-.5)*3,vz:(RND()-.5)*3,dr:3,life:.25,s0:.35,s1:.05,r:.85,g:1,b:1,a:.9})}
+const bubbles=[];
+function bubble(x,y,z,big){const s0=(big?.55:.28)+RND()*.25;
+  bubPS.spawn({x:x+(RND()-.5),y,z:z+(RND()-.5),vx:(RND()-.5)*.6,vy:1.4+RND()*2,vz:(RND()-.5)*.6,gr:1.3,dr:.6,wa:.7,life:1.8+RND()*1.3,s0,s1:s0*1.5,r:.85,g:1,b:1,a:.95,die:big&&RND()<.4?popFx:undefined})}
+function stars(x,y,z,n,spd,r,g,b,size){for(let i=0;i<n;i++){const a=RND()*6.28,e=(RND()-.3)*2.2;starPS.spawn({x,y,z,vx:Math.cos(a)*spd*(.5+RND()*.5),vy:e*spd*.6,vz:Math.sin(a)*spd*(.5+RND()*.5),dr:2.5,life:.5+RND()*.4,s0:size||1.1,s1:.1,r,g,b,a:1})}}
 
 // Sound (all synthesized)
 let ac,master,musicG,sfxG,engG,engO,muted=lsGet('bubblebay-mute')==='1';
@@ -419,6 +469,9 @@ function beat(w,i){if(state==='over')return;const n=BASS[i%8];
 
 // ---- State and input ----
 const st={x:0,y:0,z:0,v:0,vx:0,vy:0,boost:1};
+let closeN=0,bufH=600;const tmpM=new T.Vector3(),popsEl=document.getElementById('pops');
+function popAt(v,text,cls){const p=v.clone().project(cam);if(p.z>1||Math.abs(p.x)>1.1||Math.abs(p.y)>1.1)return;const d=document.createElement('div');d.className='pop '+cls;d.textContent=text;
+  d.style.left=((p.x*.5+.5)*100)+'%';d.style.top=((-p.y*.5+.5)*100)+'%';popsEl.appendChild(d);setTimeout(()=>d.remove(),1150)}
 let snapA=0,snapCD=1,flash=0,kick=0,chomped=false,gulped=false,burped=false;const C=new T.Vector3(),H0=new T.Vector3(),camFrom=new T.Vector3(),lookFrom=new T.Vector3(),camLook=new T.Vector3();let R0=0;
 let roarT=0,nextGrowl=3,state='title',paused=false,el=0,gap=34,danger=0,stun=0,shake=0,pearlsN=0,sx=0,lunge=0,overT=0,jumpReq=false,nextRoar=3;
 let best=+(lsGet('bubblebay-run-best')||0);
@@ -442,7 +495,7 @@ document.getElementById('bestT').textContent=best?'Best run: '+best+' m':'';
 function clearWorld(){while(chunks.length)dropChunk(chunks.pop());for(const o of obs){scene.remove(o.g);o.g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()})}obs.length=0;
   for(const p of pearls)scene.remove(p.m);pearls.length=0}
 function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assign(st,{x:0,y:0,z:0,v:20,vx:0,vy:0,boost:1});
-  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);
+  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
 document.getElementById('play').addEventListener('click',begin);
@@ -450,10 +503,10 @@ document.getElementById('again').addEventListener('click',begin);
 document.getElementById('resume').addEventListener('click',()=>setPause(false));
 pauseBtn.addEventListener('click',()=>setPause(true));
 muteBtn.addEventListener('click',()=>{setMute(!muted);cv.focus()});
-function caught(){state='over';if(engG)engG.gain.setTargetAtTime(0,ac.currentTime,.2);overT=0;lunge=0;chomped=gulped=burped=false;roarT=0;ring.visible=false;
+function caught(){state='over';document.getElementById('newBest').hidden=!(Math.floor(st.z)>best&&best>0);if(engG)engG.gain.setTargetAtTime(0,ac.currentTime,.2);overT=0;lunge=0;chomped=gulped=burped=false;roarT=0;ring.visible=false;
   H0.copy(head.position);R0=head.rotation.x;C.set(st.x,0,st.z);camFrom.copy(cam.position);lookFrom.set(st.x*.6,4,st.z-20);sfx.roar();shake=.6;const d=Math.floor(st.z);
   if(d>best){best=d;lsSet('bubblebay-run-best',best)}
-  document.getElementById('overT').textContent=`You made it ${d} m and grabbed ${pearlsN} pearl${pearlsN===1?'':'s'}. Best run: ${best} m.`;
+  document.getElementById('overT').textContent=`Best run: ${best} m`;document.getElementById('oD').textContent=d;document.getElementById('oL').textContent=lvlOf(d)+1;document.getElementById('oP').textContent=pearlsN;document.getElementById('oC').textContent=closeN;
   document.getElementById('bs').textContent=best}
 
 // ---- Post-processing: underwater wobble, grading, and a red pulse when the serpent is close ----
@@ -483,7 +536,7 @@ const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
 const postScene=new T.Scene();postScene.add(post);const postCam=new T.Camera();
 let fx=lsGet('bubblebay-fx')!=='0';
 function resize(){const w=frame.clientWidth,h=frame.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;baseFov=w/h<1?78:64;cam.fov=baseFov;cam.updateProjectionMatrix();
-  const v=renderer.getDrawingBufferSize(new T.Vector2());rt.setSize(v.x,v.y);postU.uRes.value.copy(v)}
+  const v=renderer.getDrawingBufferSize(new T.Vector2());bufH=v.y;rt.setSize(v.x,v.y);postU.uRes.value.copy(v)}
 const ro=new ResizeObserver(resize);ro.observe(frame);resize();
 
 // ---- Warnings for things coming from behind the camera ----
@@ -514,14 +567,14 @@ function stepDebris(dt){for(const m of debris){const u=m.userData;u.v.y-=12*dt;u
 const ease=k=>k<=0?0:k>=1?1:k*k*(3-2*k),lerp=(a,b,k)=>a+(b-a)*k,V3=(x,y,z)=>new T.Vector3(x,y,z);
 
 // ---- Loop ----
-const distEl=document.getElementById('dist'),bstEl=document.getElementById('bst'),dngEl=document.getElementById('dng'),plEl=document.getElementById('pl');
+const lvChip=document.getElementById('lvChip'),progEl=document.getElementById('prog'),dngm=document.getElementById('dngm'),bstm=document.getElementById('bstm'),distEl=document.getElementById('dist'),bstEl=document.getElementById('bst'),dngEl=document.getElementById('dng'),plEl=document.getElementById('pl');
 document.getElementById('bs').textContent=best;
 let last=performance.now(),t=0,bubT=0,wasBoost=false;
 function world(){const ci=Math.floor(st.z/CH);
   while(!chunks.length||chunks[chunks.length-1].userData.ci<ci+2)makeChunk(chunks.length?chunks[chunks.length-1].userData.ci+1:ci-4);
   while(chunks.length&&chunks[0].userData.ci<ci-4)dropChunk(chunks.shift());
   if(state==='run')while(nextRow<st.z+110){spawnRow(nextRow);nextRow+=rules(lvlOf(nextRow)).gapM+st.v*.35+Math.random()*8}
-  if(state==='run'&&lvlOf(st.z)>lastLvl){lastLvl=lvlOf(st.z);lvlEl.innerHTML=`Level ${lastLvl+1}<small>${lastLvl*STEP} m · the road gets busier</small>`;lvlEl.classList.add('on');clearTimeout(lvlT);lvlT=setTimeout(()=>lvlEl.classList.remove('on'),2600);roar()}
+  if(state==='run'&&lvlOf(st.z)>lastLvl){lastLvl=lvlOf(st.z);lvlEl.innerHTML=`Level ${lastLvl+1}<small>${lastLvl*STEP} m · the road gets busier</small>`;lvlEl.classList.add('on');clearTimeout(lvlT);lvlT=setTimeout(()=>lvlEl.classList.remove('on'),2600);roar();for(let i=0;i<30;i++){const a=i/30*6.28;starPS.spawn({x:st.x+Math.cos(a)*3,y:1.2,z:st.z+Math.sin(a)*3,vx:Math.cos(a)*9,vy:1+RND()*2,vz:Math.sin(a)*9,dr:2,life:.8,s0:1.2,s1:.2,r:1,g:.85,b:.5,a:1})}}
   for(let i=obs.length-1;i>=0;i--)if(obs[i].z<st.z-150){scene.remove(obs[i].g);obs[i].g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()});obs.splice(i,1)}
   for(let i=pearls.length-1;i>=0;i--)if(pearls[i].z<st.z-150||!pearls[i].alive){scene.remove(pearls[i].m);pearls.splice(i,1)}}
 function step(dt){
@@ -541,8 +594,11 @@ function step(dt){
     if(st.y<=0){sus.vy-=Math.min(7,-st.vy*.3);sus.vsq-=Math.min(7,-st.vy*.32);sus.vp+=1.5;for(let i=0;i<16;i++){const a=i/16*6.28;puff(st.x+Math.cos(a)*2.4,.3,st.z+Math.sin(a)*2.4,Math.cos(a)*5,2+Math.random()*2,Math.sin(a)*5,1)}
       if(st.vy<-8){sfx.land();for(let i=0;i<12;i++){const a=i/12*6.28;bubble(st.x+Math.cos(a)*3,.2,st.z+Math.sin(a)*3)}}st.y=0;st.vy=0}}
   for(const o of obs){if(!o.alive||st.y>o.h-.4)continue;const dx=st.x-o.x,dz=st.z-o.z;
-    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=4;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
-  for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN++;st.boost=Math.min(1,st.boost+.25);sfx.pearl()}}
+    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;stars(o.x,1.5,o.z,16,10,1,.65,.3,.9);popAt(V3(st.x,3.5,st.z),'Slowed!','h');sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=4;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
+  for(const o of obs){if(o.passed||st.z<o.z+o.r)continue;o.passed=true;
+    if(o.alive&&Math.abs(st.x-o.x)<o.r+3.6){closeN++;st.boost=Math.min(1,st.boost+.08);const jumped=st.y>.6;popAt(V3(st.x,4,st.z),jumped?'Clean jump!':'Close call!','c');
+      for(let i=0;i<10;i++)glowPS.spawn({x:st.x+(RND()-.5)*4,y:st.y+.5+RND()*2,z:st.z-1,vz:-14-RND()*8,life:.45,s0:.5,s1:.1,r:1,g:.95,b:.6,a:.9})}}
+  for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN++;st.boost=Math.min(1,st.boost+.25);stars(p.x,1.4,p.z,22,9,.6,.95,1,1.2);glowPS.spawn({x:p.x,y:1.4,z:p.z,life:.35,s0:2,s1:6,r:.5,g:.9,b:1,a:.8});popAt(V3(p.x,3,p.z),'+ boost','p');sfx.pearl()}}
   const S=B+1.1+Math.max(0,gap-30)*.3;gap=Math.min(42,gap+(st.v-S)*dt);
   danger=Math.max(0,Math.min(1,(26-gap)/19));
   if(gap<6.5)caught();
@@ -551,7 +607,7 @@ function step(dt){
   nextRoar-=dt;if(nextRoar<0)roar();
   bubT+=dt;const rate=boosting?.015:.07;
   while(bubT>rate){bubT-=rate;bubble(st.x+(Math.random()-.5)*.6,st.y+1.4,st.z-3.6,boosting)}
-  distEl.textContent=Math.floor(st.z);bstEl.style.width=(st.boost*100)+'%';dngEl.style.width=(Math.max(.04,1-(gap-6.5)/35.5)*100)+'%';plEl.textContent=pearlsN;
+  distEl.textContent=Math.floor(st.z);lvChip.textContent='Level '+(lvlOf(st.z)+1);progEl.style.width=((st.z%STEP)/STEP*100)+'%';dngm.classList.toggle('hot',danger>.55);bstm.classList.toggle('on',boosting);bstEl.style.width=(st.boost*100)+'%';dngEl.style.width=(Math.max(.04,1-(gap-6.5)/35.5)*100)+'%';plEl.textContent=pearlsN;
 }
 function animate(dt){
   // car
@@ -608,6 +664,13 @@ function animate(dt){
   // world life
   for(const k of kelp)k.segs.forEach((s,i)=>{s.rotation.z=Math.sin(t*1.2+k.ph+i*.6)*.12;s.rotation.x=Math.cos(t*.9+k.ph+i*.5)*.08});
   for(const p of pearls){p.m.rotation.y+=dt*2;p.m.position.y=1.4+Math.sin(t*3+p.z)*.25}
+  {const R=RND;
+    if(R()<dt*45){const b=body[Math.floor(R()*body.length)],p=b.g.position;glowPS.spawn({x:p.x+(R()-.5)*b.r*2,y:p.y+(R()-.2)*b.r,z:p.z+(R()-.5)*b.r*2,vy:.6+R(),gr:.2,dr:.5,wa:.6,life:2+R()*1.5,s0:1.5,s1:.4,r:.45,g:1,b:.55,a:.9})}
+    if(env>.1||(state==='over'&&!chomped&&overT>.2)||danger>.6&&R()<dt*8){tmpM.set(0,-.4,8).applyMatrix4(head.matrixWorld);
+      glowPS.spawn({x:tmpM.x+(R()-.5)*3,y:tmpM.y+(R()-.5)*2,z:tmpM.z,vx:(R()-.5)*3,vy:(R()-.3)*2,vz:4+R()*6,dr:1.5,life:1+R()*.6,s0:1.6,s1:4.5,r:1,g:.18,b:.25,a:.3})}
+    for(const p of pearls)if(p.alive&&R()<dt*2.5)starPS.spawn({x:p.x+(R()-.5)*1.2,y:p.m.position.y+(R()-.5)*1.2,z:p.z+(R()-.5)*1.2,life:.55,s0:.9,s1:.1,r:.7,g:.95,b:1,a:1});
+    if(wasBoost&&state==='run')for(const sd of[-1,1])glowPS.spawn({x:st.x+sd*1.7,y:st.y+1.2,z:st.z-2.8,vz:-st.v*.25,vy:(R()-.5),life:.4,s0:.7,s1:.1,r:.45,g:1,b:1,a:.75});
+    PU.uScale.value=bufH/(2*Math.tan(cam.fov*Math.PI/360));bubPS.update(dt);dustPS.update(dt);glowPS.update(dt);starPS.update(dt)}
   for(const b of bubbles){const u=b.userData;u.life-=dt;b.position.y+=u.v*dt;b.position.x+=Math.sin(t*3+b.id)*dt*.6;b.visible=u.life>0}
   shaftG.position.set(0,0,st.z-40);
   // camera: out in front of the car, looking back past it at the thing chasing it
