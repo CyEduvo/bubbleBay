@@ -25,6 +25,8 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700;colo
 .hud b{font-size:28px;color:var(--sand)}
 .boost{width:140px;height:10px;border-radius:6px;background:#0006;margin-top:6px;overflow:hidden}
 .boost i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7ff,#fff)}
+.fps{position:absolute;top:12px;right:174px;padding:3px 10px;border-radius:999px;background:#000a;border:1px solid #fff3;color:#8dffa8;font:600 13px Fredoka,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;z-index:5}.fps.mid{color:#ffd76e}.fps.low{color:#ff7a7a}
+@media(max-width:600px){.fps{right:118px}}
 #mini{position:absolute;right:12px;top:12px;width:150px;height:150px;border-radius:50%;border:3px solid var(--sand);background:#0a4a58cc}
 .start,.pause{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#06222c55,#06222ccc);text-align:center;padding:20px}
 .start[hidden],.pause[hidden]{display:none}
@@ -68,6 +70,7 @@ kbd{background:var(--sand);color:#5a3a1a;border-radius:6px;padding:1px 7px;font:
   <div class="job" id="job" hidden></div>
   <div class="toast" id="toast"></div>
   <canvas id="mini" width="150" height="150"></canvas>
+  <div class="fps" id="fps" aria-hidden="true">-- fps</div>
   <div class="touch">
     <div class="g"><button data-k="left">◀</button><button data-k="right">▶</button></div>
     <div class="g"><button data-k="boost" aria-label="Bubble boost">⚡</button><button data-k="jump" aria-label="Jump">⤒</button><button data-k="down">▼</button><button data-k="up">▲</button></div>
@@ -508,7 +511,9 @@ function step(dt){
   spdEl.textContent=Math.round(Math.abs(st.v)*1.6);bstEl.style.width=(st.boost*100)+'%';
 }
 let mt=0;
-function frameLoop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+const fpsEl=document.getElementById('fps');let fpsN=0,fpsT=0;
+function frameLoop(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  fpsN++;fpsT+=raw;if(fpsT>=.5){const v=Math.round(fpsN/fpsT);fpsEl.textContent=v+' fps';fpsEl.className='fps'+(v<30?' low':v<55?' mid':'');fpsN=0;fpsT=0}
   if(paused){}else if(startEl.hidden)step(dt);else{t+=dt;prop.rotation.z+=dt*3;const a=t*.2;cam.position.set(Math.sin(a)*40,18,Math.cos(a)*40);cam.lookAt(0,2,0)}
   U.uTime.value=t;U.uBoost.value+=((wasBoost&&startEl.hidden&&!paused?1:0)-U.uBoost.value)*Math.min(1,dt*5);
   if(fx){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}

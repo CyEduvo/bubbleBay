@@ -43,3 +43,7 @@ Every 1500 m the road runs through a 300 m sea cave. The serpent can't follow yo
 ### Performance
 
 Scenery is merged into one mesh per material (about 700 draw calls per frame instead of 2,700), and kelp sways in the vertex shader. There is no frame cap, so the game runs at your display's refresh rate (120 Hz included). Render resolution drops automatically when frames run long and climbs back when there is headroom.
+
+### Music and fps counter
+
+Serpent Chase has its own looping chase theme, synthesized in the browser. It speeds up and gets fuller as the serpent closes in or a hydra ambush starts, and it sounds muffled and echoey inside sea caves. Delivery keeps its lighter town tune. M mutes both. Both games show a frame-rate counter at the top right: green at 55 fps or more, yellow from 30, red below 30.
