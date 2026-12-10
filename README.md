@@ -18,3 +18,14 @@ Open `index.html` to pick a game. No build step: each game is one HTML file that
 | Other | N skip job, R reset, F full screen, P pause, M mute, G effects | F full screen, P pause, M mute, G effects, Enter retry |
 
 In Serpent Chase the road starts almost empty and gets busier every 500 m: rows of obstacles come closer together, more lanes get blocked, and fewer obstacles can be jumped.
+
+### Power-ups (Serpent Chase)
+
+Glowing orbs appear on the road every 200 to 380 m, with a ★ warning chip at the bottom of the screen. Drive through one to collect it.
+
+| Orb | Effect |
+|---|---|
+| Bubble Shield (cyan) | 8 s of immunity: obstacles you hit are smashed instead of slowing you |
+| Boost Tank (gold) | Fills the boost meter, and boosting costs nothing for 5 s |
+| Pearl Magnet (pink) | Pulls nearby pearls to the car for 10 s |
+| Ink Blast (violet) | Squirts ink in the serpent's face and pushes it back 13 m |
