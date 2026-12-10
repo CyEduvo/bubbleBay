@@ -91,7 +91,7 @@ if(!window.THREE){document.getElementById('start').firstElementChild.textContent
 else{
 const T=THREE;
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const WATER=0x0d3540;
 const scene=new T.Scene();
@@ -187,6 +187,15 @@ const boneM=mat(0xe6dcc4,{roughness:.6});
 function groundH(x,z){const q=v=>Math.round(v*10)/10,ax=Math.abs(x);if(ax<HALFR+3)return 0;
   return hsh(q(x),q(z),1)*Math.min(1,(ax-HALFR-3)/6)*1.3-.15+Math.max(0,ax-70)*.18}
 const chunks=[],kelp=[];
+// Everything a street needs is built once here and cloned (sharing geometry), so new streets load without stutter
+const keepAll=g=>{g.traverse(m=>{if(m.isMesh){KEEP.add(m.geometry);m.castShadow=true;m.receiveShadow=true}});return g};
+const houseP=[];for(let i=0;i<40;i++){const s=4+rnd()*4,g=new T.Group();builders[types[i%types.length]](g,s,PAL[(i*7)%PAL.length]);houseP.push({g:keepAll(g),s})}
+const rockP=[];for(let i=0;i<14;i++){const r=.5+rnd()*rnd()*3;rockP.push({geo:keep(jit(new T.IcosahedronGeometry(r,0),r*.35)),r})}
+const coralP=[];for(let i=0;i<12;i++){const cg=new T.Group(),cm=corM[i%corM.length],n=3+Math.floor(rnd()*3);
+  for(let k=0;k<n;k++){const a=k/n*6.28+rnd(),L=1+rnd()*1.4,tip=new T.Vector3(Math.cos(a)*L*.5,L,Math.sin(a)*L*.5);
+    const b=M(new T.CylinderGeometry(.1,.17,L*1.1,4),cm,cg);b.lookAt(tip);b.rotateX(Math.PI/2);b.position.copy(tip).multiplyScalar(.5);M(new T.IcosahedronGeometry(.2,0),cm,cg,tip.x,tip.y,tip.z)}
+  coralP.push(keepAll(cg))}
+const ribP=new T.Group();for(let k=0;k<6;k++){const rib=M(new T.TorusGeometry(5-k*.35,.35,4,8,Math.PI*.8),boneM,ribP,0,0,k*2);rib.rotation.set(0,Math.PI/2,Math.PI*.1)}keepAll(ribP);
 function makeChunk(ci){const z0=ci*CH,g=new T.Group();g.userData.ci=ci;
   const geo=new T.PlaneGeometry(240,CH,24,5).toNonIndexed(),p=geo.attributes.position,cols=[];
   for(let i=0;i<p.count;i++)p.setZ(i,groundH(p.getX(i),z0+CH/2-p.getY(i)));
@@ -199,22 +208,18 @@ function makeChunk(ci){const z0=ci*CH,g=new T.Group();g.userData.ci=ci;
   for(let d=1;d<CH;d+=2.2)for(const side of[-1,1]){if(hsh(d,z0,side)<.4)continue;const pb=M(pebG[(d*7|0)%3],curbM,g,side*(HALFR+.6),.15,z0+d);pb.scale.y=.6}
   // houses along both sides, facing the street, with a second row further back
   for(const side of[-1,1])for(const row of[0,1]){let zz=z0+2+rnd()*6;
-    while(zz<z0+CH-4){const s=4+rnd()*4,x=side*(HALFR+(row?32+rnd()*20:5)+s+rnd()*(row?10:6));
+    while(zz<z0+CH-4){const P=pick(houseP),s=P.s,x=side*(HALFR+(row?32+rnd()*20:5)+s+rnd()*(row?10:6));
       if(row&&rnd()<.35){zz+=10;continue}
-      const b=new T.Group();builders[pick(types)](b,s,pick(PAL));b.position.set(x,0,zz+s);b.rotation.y=side<0?Math.PI/2:-Math.PI/2;
-      b.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});g.add(b);zz+=s*2+3+rnd()*8}}
+      const b=P.g.clone();b.position.set(x,0,zz+s);b.rotation.y=side<0?Math.PI/2:-Math.PI/2;g.add(b);zz+=s*2+3+rnd()*8}}
   // kelp, rocks, coral, bone ribs of older victims
   const off=()=>{const sd=rnd()<.5?-1:1;return sd*(HALFR+2+rnd()*rnd()*70)};
   for(let i=0;i<7;i++){const x=off(),z=z0+rnd()*CH,k=new T.Group();k.position.set(x,0,z);const segs=[];let par=k;const n=5+Math.floor(rnd()*6);
     for(let j=0;j<n;j++){const sg=new T.Group();sg.position.y=j?2:0;M(stalkG,kelpMs[0],sg,0,1,0);const lf=M(leafG,kelpMs[j%2],sg,.35,1.2,0);lf.scale.set(.9,1.7,.25);lf.rotation.set(0,rnd()*6,.5);par.add(sg);par=sg;segs.push(sg)}
     g.add(k);kelp.push({segs,ph:rnd()*6,ci})}
-  for(let i=0;i<6;i++){const r=.5+rnd()*rnd()*3,m=M(jit(new T.IcosahedronGeometry(r,0),r*.35),pick(rockMs),g,off(),r*.3,z0+rnd()*CH);m.rotation.y=rnd()*6;m.castShadow=m.receiveShadow=true}
-  for(let i=0;i<4;i++){const cg=new T.Group();cg.position.set(off(),0,z0+rnd()*CH);const cm=pick(corM),n=3+Math.floor(rnd()*3);
-    for(let k=0;k<n;k++){const a=k/n*6.28+rnd(),L=1+rnd()*1.4,tip=new T.Vector3(Math.cos(a)*L*.5,L,Math.sin(a)*L*.5);
-      const b=M(new T.CylinderGeometry(.1,.17,L*1.1,4),cm,cg);b.lookAt(tip);b.rotateX(Math.PI/2);b.position.copy(tip).multiplyScalar(.5);M(new T.IcosahedronGeometry(.2,0),cm,cg,tip.x,tip.y,tip.z)}
-    g.add(cg)}
+  for(let i=0;i<6;i++){const RP=pick(rockP),r=RP.r,m=M(RP.geo,pick(rockMs),g,off(),r*.3,z0+rnd()*CH);m.rotation.y=rnd()*6;m.castShadow=m.receiveShadow=true}
+  for(let i=0;i<4;i++){const cg=pick(coralP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;g.add(cg)}
   if(rnd()<.5){const side=rnd()<.5?-1:1,bx=side*(HALFR+14+rnd()*20),bz=z0+rnd()*CH;
-    for(let k=0;k<6;k++){const rib=M(new T.TorusGeometry(5-k*.35,.35,4,8,Math.PI*.8),boneM,g,bx,0,bz+k*2);rib.rotation.set(0,Math.PI/2,Math.PI*.1)}}
+    const rc=ribP.clone();rc.position.set(bx,0,bz);g.add(rc)}
   scene.add(g);chunks.push(g)}
 function dropChunk(g){scene.remove(g);g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()});
   for(let i=kelp.length-1;i>=0;i--)if(kelp[i].ci===g.userData.ci)kelp.splice(i,1)}
@@ -257,6 +262,21 @@ car.traverse(m=>{if(m.isMesh)m.castShadow=true});
 scene.add(car);
 
 car.rotation.order='YXZ';
+// Suspension rig: the shell rides on springs above the wheels, and the front wheels steer
+const bodyG=new T.Group();car.add(bodyG);
+for(const c of [...car.children]){if(c!==bodyG&&!wheels.includes(c))bodyG.add(c)}
+const wheelPiv=wheels.map(w=>{const p=new T.Group();p.position.copy(w.position);w.position.set(0,0,0);car.add(p);p.add(w);return p});
+const sus={y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0};let lastV=20,steerVis=0;
+const spring=(key,vkey,target,dt,k=140,d=13)=>{sus[vkey]+=((target-sus[key])*k-sus[vkey]*d)*dt;sus[key]+=sus[vkey]*dt};
+// Sand spray from the wheels
+const dustMs=[mat(0xe8d19a),mat(0xd2b67c)],dustG=keep(new T.TetrahedronGeometry(.24)),dust=[];
+function puff(x,y,z,vx,vy,vz,big){const d=dust.length>110?dust.shift():new T.Mesh(dustG,dustMs[dust.length%2]);if(!d.parent)scene.add(d);
+  d.position.set(x,y,z);d.userData={v:new T.Vector3(vx,vy,vz),life:big?1.2:.8,max:big?1.2:.8,w:Math.random()*10};d.visible=true;dust.push(d)}
+// Drifting specks in the water, so speed reads even on an empty road
+const MOTES=420,mp=new Float32Array(MOTES*3);for(let i=0;i<MOTES;i++){mp[i*3]=(Math.random()-.5)*70;mp[i*3+1]=Math.random()*22;mp[i*3+2]=25-Math.random()*115}
+const moteGeo=new T.BufferGeometry();moteGeo.setAttribute('position',new T.BufferAttribute(mp,3));
+const motes=new T.Points(moteGeo,new T.PointsMaterial({color:0xcff6ff,size:.2,transparent:true,opacity:.65,depthWrite:false}));scene.add(motes);
+const camSm=new T.Vector3(0,9.5,0),lookSm=new T.Vector3(0,4,0);let baseFov=64;
 
 // ---- The serpent ----
 const serp=new T.Group();scene.add(serp);
@@ -307,13 +327,16 @@ const urchinM=mat(0x4a3170),spikeM=mat(0x6b4fa0),spikeG=keep(new T.ConeGeometry(
 const icoV=(()=>{const p=new T.IcosahedronGeometry(1,0).attributes.position,seen={},out=[];for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)),k=v.toArray().map(n=>n.toFixed(2)).join();if(!seen[k]){seen[k]=1;out.push(v.normalize())}}return out})();
 const pearlG=keep(new T.IcosahedronGeometry(.6,1));
 const LANES=[-9,-4.5,0,4.5,9];
-function makeOb(x,z,jump){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=Math.random()*6;let r,kind;
-  if(jump){if(Math.random()<.5){kind='urchin';M(new T.IcosahedronGeometry(1.1,0),urchinM,g,0,1.15,0);
-      for(const dir of icoV){if(dir.y<-.6)continue;const sp=M(spikeG,spikeM,g,dir.x*1.5,1.15+dir.y*1.5,dir.z*1.5);sp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir)}r=1.9}
-    else{kind='crates';for(const [px,py,pz,ry] of [[-.8,.75,0,.1],[.85,.75,.15,-.2],[0,2.2,0,.35]]){const c=M(jit(new T.BoxGeometry(1.5,1.5,1.5),.12),crateM,g,px,py,pz);c.rotation.y=ry;M(new T.BoxGeometry(1.56,.25,1.56),crateM2,c)}r=1.9}}
-  else if(Math.random()<.55){kind='boulder';const m=M(jit(new T.IcosahedronGeometry(2.3,0),.9),pick(rockMs),g,0,1.7,0);m.scale.y=.9;r=2.5}
-  else{kind='bone';for(let k=0;k<3;k++){const b=M(new T.ConeGeometry(.55,4.2-k,5),boneM,g,(k-1)*1.1,1.8-k*.3,0);b.rotation.z=(k-1)*-.35}r=2.2}
-  g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});scene.add(g);obs.push({g,x,z,r,h:jump?(kind==='urchin'?2.7:3):99,jump,alive:true})}
+const obP={urchin:(()=>{const g=new T.Group();M(new T.IcosahedronGeometry(1.1,0),urchinM,g,0,1.15,0);
+    for(const dir of icoV){if(dir.y<-.6)continue;const sp=M(spikeG,spikeM,g,dir.x*1.5,1.15+dir.y*1.5,dir.z*1.5);sp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir)}return keepAll(g)})(),
+  crates:(()=>{const g=new T.Group();for(const [px,py,pz,ry] of [[-.8,.75,0,.1],[.85,.75,.15,-.2],[0,2.2,0,.35]]){const c=M(jit(new T.BoxGeometry(1.5,1.5,1.5),.12),crateM,g,px,py,pz);c.rotation.y=ry;M(new T.BoxGeometry(1.56,.25,1.56),crateM2,c)}return keepAll(g)})(),
+  boulder:[0,1,2,3].map(i=>{const g=new T.Group(),m=M(jit(new T.IcosahedronGeometry(2.3,0),.9),rockMs[i%rockMs.length],g,0,1.7,0);m.scale.y=.9;return keepAll(g)}),
+  bone:(()=>{const g=new T.Group();for(let k=0;k<3;k++){const b=M(new T.ConeGeometry(.55,4.2-k,5),boneM,g,(k-1)*1.1,1.8-k*.3,0);b.rotation.z=(k-1)*-.35}return keepAll(g)})()};
+function makeOb(x,z,jump){let r,kind,g;
+  if(jump){kind=Math.random()<.5?'urchin':'crates';g=obP[kind].clone();r=1.9}
+  else if(Math.random()<.55){kind='boulder';g=obP.boulder[Math.floor(Math.random()*4)].clone();r=2.5}
+  else{kind='bone';g=obP.bone.clone();r=2.2}
+  g.position.set(x,0,z);g.rotation.y=Math.random()*6;scene.add(g);obs.push({g,x,z,r,h:jump?(kind==='urchin'?2.7:3):99,jump,alive:true})}
 function makePearl(x,z){const m=new T.Mesh(pearlG,pearlM);m.position.set(x,1.4,z);m.castShadow=true;scene.add(m);pearls.push({m,x,z,alive:true})}
 // Difficulty steps up every 500 m: rows get closer together, more lanes get blocked, fewer things can be jumped
 const STEP=500,lvlOf=z=>Math.floor(z/STEP);
@@ -419,7 +442,7 @@ document.getElementById('bestT').textContent=best?'Best run: '+best+' m':'';
 function clearWorld(){while(chunks.length)dropChunk(chunks.pop());for(const o of obs){scene.remove(o.g);o.g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()})}obs.length=0;
   for(const p of pearls)scene.remove(p.m);pearls.length=0}
 function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assign(st,{x:0,y:0,z:0,v:20,vx:0,vy:0,boost:1});
-  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;clearDebris();for(const b of body)b.g.scale.setScalar(1);
+  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
 document.getElementById('play').addEventListener('click',begin);
@@ -459,7 +482,7 @@ const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
       gl_FragColor=vec4(col,1.);}`}));
 const postScene=new T.Scene();postScene.add(post);const postCam=new T.Camera();
 let fx=lsGet('bubblebay-fx')!=='0';
-function resize(){const w=frame.clientWidth,h=frame.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<1?78:64;cam.updateProjectionMatrix();
+function resize(){const w=frame.clientWidth,h=frame.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;baseFov=w/h<1?78:64;cam.fov=baseFov;cam.updateProjectionMatrix();
   const v=renderer.getDrawingBufferSize(new T.Vector2());rt.setSize(v.x,v.y);postU.uRes.value.copy(v)}
 const ro=new ResizeObserver(resize);ro.observe(frame);resize();
 
@@ -509,15 +532,16 @@ function step(dt){
   stun=Math.max(0,stun-dt);
   const target=B*(stun>0?.45:1)+(boosting?11:0);st.v+=(target-st.v)*Math.min(1,dt*2.5);
   const steer=(keys.right?1:0)-(keys.left?1:0);
-  st.vx+=(steer*17-st.vx)*Math.min(1,dt*7);st.x+=st.vx*dt;
+  st.vx+=(steer*17-st.vx)*(1-Math.exp(-dt*7));st.x+=st.vx*dt;
   if(Math.abs(st.x)>HALFR-1.5){st.x=Math.sign(st.x)*(HALFR-1.5);st.vx*=-.2}
   st.z+=st.v*dt;
-  if((jumpReq||keys.jump)&&st.y<=0){st.vy=17;sfx.jump();for(let i=0;i<10;i++)bubble(st.x,.3,st.z,true)}
+  if((jumpReq||keys.jump)&&st.y<=0){st.vy=17;sfx.jump();sus.vsq+=5;sus.vp-=2;for(let i=0;i<10;i++)bubble(st.x,.3,st.z,true)}
   jumpReq=false;
   if(st.y>0||st.vy>0){st.vy-=27*dt;st.y+=st.vy*dt;
-    if(st.y<=0){if(st.vy<-8){sfx.land();for(let i=0;i<12;i++){const a=i/12*6.28;bubble(st.x+Math.cos(a)*3,.2,st.z+Math.sin(a)*3)}}st.y=0;st.vy=0}}
+    if(st.y<=0){sus.vy-=Math.min(7,-st.vy*.3);sus.vsq-=Math.min(7,-st.vy*.32);sus.vp+=1.5;for(let i=0;i<16;i++){const a=i/16*6.28;puff(st.x+Math.cos(a)*2.4,.3,st.z+Math.sin(a)*2.4,Math.cos(a)*5,2+Math.random()*2,Math.sin(a)*5,1)}
+      if(st.vy<-8){sfx.land();for(let i=0;i<12;i++){const a=i/12*6.28;bubble(st.x+Math.cos(a)*3,.2,st.z+Math.sin(a)*3)}}st.y=0;st.vy=0}}
   for(const o of obs){if(!o.alive||st.y>o.h-.4)continue;const dx=st.x-o.x,dz=st.z-o.z;
-    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;gap-=4;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
+    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=4;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
   for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN++;st.boost=Math.min(1,st.boost+.25);sfx.pearl()}}
   const S=B+1.1+Math.max(0,gap-30)*.3;gap=Math.min(42,gap+(st.v-S)*dt);
   danger=Math.max(0,Math.min(1,(26-gap)/19));
@@ -531,8 +555,20 @@ function step(dt){
 }
 function animate(dt){
   // car
-  car.position.set(st.x,st.y+(st.y>0?0:Math.sin(t*9)*.06)+.1,st.z);
-  if(state==='over')car.rotation.y=lerp(car.rotation.y,(st.vx>=0?1:-1)*1.1,Math.min(1,dt*4));else car.rotation.y=Math.atan2(st.vx,Math.max(8,st.v))*.9;car.rotation.x=Math.max(-.35,Math.min(.35,-st.vy*.018));car.rotation.z=-st.vx*.012;
+  car.position.set(st.x,st.y+.1,st.z);
+  const yawT=state==='over'?(st.vx>=0?1:-1)*1.1:Math.atan2(st.vx,Math.max(8,st.v))*.9;car.rotation.y+=(yawT-car.rotation.y)*(1-Math.exp(-dt*(state==='over'?4:9)));
+  car.rotation.x+=(Math.max(-.35,Math.min(.35,-st.vy*.018))-car.rotation.x)*(1-Math.exp(-dt*10));car.rotation.z=0;
+  const acc=(st.v-lastV)/Math.max(dt,1e-3);lastV=st.v;const steerIn=state==='run'?(keys.right?1:0)-(keys.left?1:0):0;
+  if(dt>0){if(st.y<=0&&state==='run')sus.vy+=(Math.random()-.5)*st.v*.05+Math.sin(t*23)*.02*st.v*dt;
+    spring('y','vy',0,dt,160,12);spring('p','vp',Math.max(-.14,Math.min(.14,-acc*.006))+(stun>0?.08:0),dt,90,10);
+    spring('r','vr',-st.vx*.03,dt,90,9);spring('sq','vsq',1,dt,180,11)}
+  bodyG.position.y=sus.y;bodyG.rotation.set(sus.p,0,sus.r);const sq=Math.max(.6,Math.min(1.4,sus.sq));bodyG.scale.set(1+(1-sq)*.6,sq,1+(1-sq)*.6);
+  steerVis+=(steerIn*.45-steerVis)*(1-Math.exp(-dt*10));wheelPiv.forEach(p=>{p.rotation.y=p.position.z>0?steerVis:0});
+  if(state==='run'&&st.y<=0){const n=Math.random()<dt*(st.v*.9+Math.abs(st.vx)*5)?1:0;for(let i=0;i<n*2;i++){const sd=i?1:-1;
+    puff(st.x+sd*2,.25,st.z-1.6,sd*(1+Math.random()*2)-st.vx*.15,1.2+Math.random()*2.2,-1-Math.random()*3)}}
+  for(const d of dust){const u=d.userData;if(!d.visible)continue;u.life-=dt;u.v.y-=7*dt;u.v.multiplyScalar(1-dt*1.5);d.position.addScaledVector(u.v,dt);
+    if(d.position.y<.15){d.position.y=.15;u.v.y=0}d.rotation.x+=u.w*dt;d.rotation.z+=u.w*.7*dt;const k=Math.max(0,u.life/u.max);d.scale.setScalar(.4+k);d.visible=u.life>0}
+  {const p=moteGeo.attributes.position,cz=cam.position.z;for(let i=0;i<MOTES;i++){let z=p.getZ(i);if(z>cz+2)z-=115;else if(z<cz-113)z+=115;p.setZ(i,z);p.setX(i,p.getX(i)+Math.sin(t*.6+i)*dt*.4)}p.needsUpdate=true}
   top.rotation.x=-.22-Math.sin(t*6)*.06-(wasBoost?.15:0);
   prop.rotation.z+=dt*(6+st.v*1.2);for(const w of wheels)w.rotation.x+=st.v*dt/.75;
   // serpent: hangs behind at the gap, snaps when close, and plays out the catch when it reaches you
@@ -576,11 +612,14 @@ function animate(dt){
   shaftG.position.set(0,0,st.z-40);
   // camera: out in front of the car, looking back past it at the thing chasing it
   shake=Math.max(0,shake-dt*1.4);const sh=Math.max(shake,danger*.18);
+  const nx=(Math.sin(t*37.1)+Math.sin(t*23.3+1.3))*.5*sh,ny=(Math.sin(t*31.7+2)+Math.sin(t*19.9))*.5*sh;
   if(state==='over'){const k=ease(overT/.7),lk=ease(overT/.45);
-    cam.position.lerpVectors(camFrom,V3(C.x+8,6,C.z+19),k);cam.position.x+=(Math.random()-.5)*sh;cam.position.y+=(Math.random()-.5)*sh;
+    cam.position.lerpVectors(camFrom,V3(C.x+8,6,C.z+19),k);cam.position.x+=nx;cam.position.y+=ny;
     camLook.lerpVectors(lookFrom,V3(head.position.x,head.position.y-1.5,head.position.z+4),lk);cam.lookAt(camLook)}
-  else{cam.position.set(st.x*.45+(Math.random()-.5)*sh,9.5+st.y*.3+(Math.random()-.5)*sh,st.z+20);
-    cam.lookAt(st.x*.6,4+st.y*.4,st.z-20)}
+  else{const kc=1-Math.exp(-dt*5);camSm.x+=(st.x*.45-camSm.x)*kc;camSm.y+=(9.5+st.y*.3-camSm.y)*(1-Math.exp(-dt*4));
+    lookSm.x+=(st.x*.6-lookSm.x)*(1-Math.exp(-dt*7));lookSm.y+=(4+st.y*.4-lookSm.y)*kc;
+    const fovT=baseFov+(state==='run'?Math.max(0,st.v-20)*.45+(wasBoost?6:0):0);cam.fov+=(fovT-cam.fov)*(1-Math.exp(-dt*3));cam.updateProjectionMatrix();
+    cam.position.set(camSm.x+nx,camSm.y+ny,st.z+20+(state==='run'?Math.max(0,st.v-20)*.12:0));cam.lookAt(lookSm.x,lookSm.y,st.z-20);cam.rotateZ(-st.vx*.0035)}
   stepDebris(dt);flash=Math.max(0,flash-dt*2.2);kick=Math.max(0,kick-dt*1.5);postU.uFlash.value=flash;
   sun.position.set(st.x+30,80,st.z-10);sun.target.position.set(st.x,0,st.z-25);
   U.uTime.value=t;U.uBoost.value+=((wasBoost&&state==='run'&&!paused?1:0)-U.uBoost.value)*Math.min(1,dt*5);U.uBoost.value=Math.max(U.uBoost.value,kick);
