@@ -35,3 +35,11 @@ Glowing orbs appear on the road every 200 to 380 m, with a ★ warning chip at t
 When the serpent roars (at most once every few seconds after an ambush ends), the camera swings around behind the Clamcar so you look down the road ahead. A small brood serpent and a hydra rise beside the road and spit hydro jets. A red target mark shows where each jet will land: steer off it or jump. A hit slows you down like an obstacle does, and the Bubble Shield blocks it. After about 14 s they sink back into the sand and the camera swings back to the normal chase view. While the view is reversed, steering keys still follow the screen (left goes left).
 
 To turn the ambush off, set `HYDRA_AMBUSH` to `false` in `chase.html`.
+
+### Sea caves and new scenery (Serpent Chase)
+
+Every 1500 m the road runs through a 300 m sea cave. The serpent can't follow you in, so it circles round over the rock and drops back in behind you at the far end. Inside, sunbeams fall through holes in the roof, and the road is full of gold treasure pearls (worth 3 each) and extra power-up orbs. Rocks also drop from the ceiling: a red target mark shows where each one will land. After each cave the scenery changes, from the town to the Kelp Forest to the Glow Reef and round again. `CAVE` and `CL` in `chase.html` set how often caves appear and how long they are.
+
+### Performance
+
+Scenery is merged into one mesh per material (about 700 draw calls per frame instead of 2,700), and kelp sways in the vertex shader. There is no frame cap, so the game runs at your display's refresh rate (120 Hz included). Render resolution drops automatically when frames run long and climbs back when there is headroom.

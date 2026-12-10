@@ -134,15 +134,15 @@ const frame=document.getElementById('frame'),cv=document.getElementById('c');
 if(!window.THREE){document.getElementById('start').firstElementChild.textContent='Could not load 3D engine';}
 else{
 const T=THREE;
-const renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const WATER=0x0d3540;
 const scene=new T.Scene();
 scene.background=new T.Color(WATER);
 scene.fog=new T.Fog(WATER,30,165);
 const cam=new T.PerspectiveCamera(64,1,0.5,400);
-scene.add(new T.HemisphereLight(0x9fdce6,0x3a2a2e,0.55));
+const hemi=new T.HemisphereLight(0x9fdce6,0x3a2a2e,0.55);scene.add(hemi);
 const sun=new T.DirectionalLight(0xd8ffe8,0.6);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-60,right:60,top:70,bottom:-70,near:10,far:220});
@@ -225,48 +225,100 @@ const KEEP=new Set();const keep=g=>(KEEP.add(g),g);
 const groundM=mat(0xffffff,{vertexColors:true}),roadM=mat(COL.road),dashM=mat(COL.cream),curbM=mat(0xd8b27e);
 const roadGeo=keep(new T.PlaneGeometry(ROADW,CH)),dashGeo=keep(new T.CircleGeometry(.9,6));
 const pebG=[0,1,2].map(i=>keep(jit(new T.DodecahedronGeometry(.55+i*.1,0),.25)));
-const kelpMs=[mat(COL.green),mat(COL.green2)],leafG=keep(new T.OctahedronGeometry(.6,0)),stalkG=keep(new T.CylinderGeometry(.07,.09,2,3));
+const keepAll=g=>{g.traverse(m=>{if(m.isMesh){KEEP.add(m.geometry);m.castShadow=true;m.receiveShadow=true}});return g};
+// Merge a tree of meshes into one mesh per material (positions and normals only): far fewer draw calls
+const _bm=new T.Matrix4(),_bi=new T.Matrix4();
+function bake(src){src.updateMatrixWorld(true);_bi.copy(src.matrixWorld).invert();const B=new Map();
+  src.traverse(m=>{if(!m.isMesh)return;const g0=m.geometry,g=g0.index?g0.toNonIndexed():g0.clone();g.applyMatrix4(_bm.multiplyMatrices(_bi,m.matrixWorld));
+    if(!B.has(m.material))B.set(m.material,[]);B.get(m.material).push(g)});
+  const out=new T.Group();
+  for(const [mt,gs] of B){let n=0;for(const g of gs)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;
+    for(const g of gs){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);o+=g.attributes.position.count;g.dispose()}
+    const bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(pos,3));bg.setAttribute('normal',new T.BufferAttribute(nor,3));bg.computeBoundingSphere();
+    const ms=new T.Mesh(bg,mt);ms.castShadow=ms.receiveShadow=true;out.add(ms)}
+  return out}
+// Kelp sways in the vertex shader, so a whole forest costs a couple of draw calls
+function swayPatch(sh){causticPatch(sh);sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>\n',
+  '#include <begin_vertex>\n{float sw=max(0.,transformed.y);transformed.x+=sin(uTime*1.2+transformed.z*.13+transformed.x*.07)*sw*sw*.0045;transformed.z+=cos(uTime*.9+transformed.x*.11)*sw*sw*.0025;}\n')}
+const kelpMs=[COL.green,COL.green2].map(c=>{const m=new T.MeshStandardMaterial({color:c,roughness:.85,flatShading:true});m.onBeforeCompile=swayPatch;return m}),
+  leafG=keep(new T.OctahedronGeometry(.6,0)),stalkG=keep(new T.CylinderGeometry(.07,.09,2,3));
 const rockMs=[mat(COL.stone),mat(shade(COL.stone,.8)),mat(0xb3a6c9)],corM=[COL.pink,COL.peach,COL.lilac,COL.butter].map(c=>mat(c));
 const boneM=mat(0xe6dcc4,{roughness:.6});
 function groundH(x,z){const q=v=>Math.round(v*10)/10,ax=Math.abs(x);if(ax<HALFR+3)return 0;
   return hsh(q(x),q(z),1)*Math.min(1,(ax-HALFR-3)/6)*1.3-.15+Math.max(0,ax-70)*.18}
-const chunks=[],kelp=[];
-// Everything a street needs is built once here and cloned (sharing geometry), so new streets load without stutter
-const keepAll=g=>{g.traverse(m=>{if(m.isMesh){KEEP.add(m.geometry);m.castShadow=true;m.receiveShadow=true}});return g};
-const houseP=[];for(let i=0;i<40;i++){const s=4+rnd()*4,g=new T.Group();builders[types[i%types.length]](g,s,PAL[(i*7)%PAL.length]);houseP.push({g:keepAll(g),s})}
+const chunks=[];
+// Scenery: the town, then after each sea cave a new stretch (kelp forest, glowing reef, then round again)
+const BIOMES=[
+  {name:'Bubblebay',sub:'Back in town',water:0x0d3540,sand:COL.sand,sand2:COL.sand2,road:COL.road,houses:1,kelp:7,kh:6,rocks:6,coral:4,cs:1,crys:0,ribs:.5},
+  {name:'Kelp Forest',sub:'A new stretch of seafloor',water:0x0b3b2e,sand:0xcdc690,sand2:0xa3a26c,road:0xab935f,houses:.2,kelp:24,kh:10,rocks:8,coral:2,cs:1,crys:0,ribs:.3},
+  {name:'Glow Reef',sub:'A new stretch of seafloor',water:0x1b1a44,sand:0xb8a6c8,sand2:0x8c78a6,road:0x9f8aac,houses:0,kelp:4,kh:6,rocks:5,coral:14,cs:2.4,crys:5,ribs:.6}];
+const CAVE=1500,CL=300,CR=16.5; // a sea cave every 1500 m, 300 m long, arch radius
+const caveK=z=>{const k=Math.floor(z/CAVE);return k>=1&&z-k*CAVE<CL?k:0};
+const biomeAt=z=>z<CAVE+CL?0:Math.floor((z-CL)/CAVE)%3;
+const roadMs={};const roadMat=c=>roadMs[c]||(roadMs[c]=mat(c));
+const plateG=[0,1,2].map(i=>keep(jit(new T.BoxGeometry(5.6,2.4,5.8,2,1,2),.8))),bigRockG=[0,1,2].map(i=>keep(jit(new T.DodecahedronGeometry(7+i*1.5,0),2.4)));
+const caveMs=[mat(0x4a4160),mat(0x5b5172),mat(0x3b3552)],crystMs=[mat(0x8ff8ff,{emissive:0x3fd8ff,emissiveIntensity:.9}),mat(0xffa6e4,{emissive:0xff5fc0,emissiveIntensity:.8})];
+const SUN=new T.Vector3(-30,-80,-15).normalize(),UPV=new T.Vector3(0,1,0);
+const beamM=new T.ShaderMaterial({uniforms:{uTime:U.uTime},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+  vertexShader:`varying vec2 vUv;varying vec3 vWP;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform float uTime;varying vec2 vUv;varying vec3 vWP;
+    void main(){float band=sin(vUv.x*31.4+uTime*.8+vWP.z*.1)*.5+.5;band=mix(.55,1.,band);float flick=.85+.15*sin(uTime*1.7+vWP.z*.2);
+      float a=(.25+.75*vUv.y)*band*flick*.34;gl_FragColor=vec4(vec3(1.,.95,.75)*a,a);}`});
+const spotM=new T.MeshBasicMaterial({map:makeTex('soft'),color:0xfff0b8,transparent:true,opacity:.6,depthWrite:false,blending:T.AdditiveBlending});
+const spotG=keep(new T.CircleGeometry(4.2,16));
+// Shared prototypes, baked once
+const houseP=[];for(let i=0;i<40;i++){const s=4+rnd()*4,g=new T.Group();builders[types[i%types.length]](g,s,PAL[(i*7)%PAL.length]);houseP.push({g:keepAll(bake(g)),s})}
 const rockP=[];for(let i=0;i<14;i++){const r=.5+rnd()*rnd()*3;rockP.push({geo:keep(jit(new T.IcosahedronGeometry(r,0),r*.35)),r})}
 const coralP=[];for(let i=0;i<12;i++){const cg=new T.Group(),cm=corM[i%corM.length],n=3+Math.floor(rnd()*3);
   for(let k=0;k<n;k++){const a=k/n*6.28+rnd(),L=1+rnd()*1.4,tip=new T.Vector3(Math.cos(a)*L*.5,L,Math.sin(a)*L*.5);
     const b=M(new T.CylinderGeometry(.1,.17,L*1.1,4),cm,cg);b.lookAt(tip);b.rotateX(Math.PI/2);b.position.copy(tip).multiplyScalar(.5);M(new T.IcosahedronGeometry(.2,0),cm,cg,tip.x,tip.y,tip.z)}
-  coralP.push(keepAll(cg))}
-const ribP=new T.Group();for(let k=0;k<6;k++){const rib=M(new T.TorusGeometry(5-k*.35,.35,4,8,Math.PI*.8),boneM,ribP,0,0,k*2);rib.rotation.set(0,Math.PI/2,Math.PI*.1)}keepAll(ribP);
-function makeChunk(ci){const z0=ci*CH,g=new T.Group();g.userData.ci=ci;
+  coralP.push(keepAll(bake(cg)))}
+const crysP=[];for(let i=0;i<6;i++){const cg=new T.Group(),cm=crystMs[i%2],n=3+i%3;
+  for(let k=0;k<n;k++){const c=M(new T.OctahedronGeometry(.7,0),cm,cg,(rnd()-.5)*1.6,0,(rnd()-.5)*1.6);c.scale.set(.6,2+rnd()*2.5,.6);c.rotation.set((rnd()-.5)*.7,rnd()*3,(rnd()-.5)*.7);c.position.y=c.scale.y*.5}
+  crysP.push(keepAll(bake(cg)))}
+const ribP=new T.Group();for(let k=0;k<6;k++){const rib=M(new T.TorusGeometry(5-k*.35,.35,4,8,Math.PI*.8),boneM,ribP,0,0,k*2);rib.rotation.set(0,Math.PI/2,Math.PI*.1)}const ribB=keepAll(bake(ribP));
+function makeChunk(ci){const z0=ci*CH,g=new T.Group(),sg=new T.Group();g.userData.ci=ci;
+  const ck=caveK(z0),Bm=BIOMES[biomeAt(z0)],sandA=ck?0x8d8170:Bm.sand,sandB=ck?0x6c6258:Bm.sand2;
   const geo=new T.PlaneGeometry(240,CH,24,5).toNonIndexed(),p=geo.attributes.position,cols=[];
   for(let i=0;i<p.count;i++)p.setZ(i,groundH(p.getX(i),z0+CH/2-p.getY(i)));
-  const c=new T.Color(),c2=new T.Color(COL.sand2);
-  for(let i=0;i<p.count;i+=3){const k=hsh(p.getX(i)+p.getX(i+1)+p.getX(i+2),z0*3-(p.getY(i)+p.getY(i+1)+p.getY(i+2)),3);c.set(COL.sand).lerp(c2,k*.85);for(let j=0;j<3;j++)cols.push(c.r,c.g,c.b)}
+  const c=new T.Color(),c2=new T.Color(sandB);
+  for(let i=0;i<p.count;i+=3){const k=hsh(p.getX(i)+p.getX(i+1)+p.getX(i+2),z0*3-(p.getY(i)+p.getY(i+1)+p.getY(i+2)),3);c.set(sandA).lerp(c2,k*.85);for(let j=0;j<3;j++)cols.push(c.r,c.g,c.b)}
   geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.computeVertexNormals();
   const gm=new T.Mesh(geo,groundM);gm.rotation.x=-Math.PI/2;gm.position.z=z0+CH/2;gm.receiveShadow=true;g.add(gm);
-  const rd=new T.Mesh(roadGeo,roadM);rd.rotation.x=-Math.PI/2;rd.position.set(0,.04,z0+CH/2);rd.receiveShadow=true;g.add(rd);
-  for(let d=3;d<CH;d+=10)for(const lx of[-4.5,4.5]){const s=new T.Mesh(dashGeo,dashM);s.rotation.x=-Math.PI/2;s.position.set(lx,.06,z0+d);g.add(s)}
-  for(let d=1;d<CH;d+=2.2)for(const side of[-1,1]){if(hsh(d,z0,side)<.4)continue;const pb=M(pebG[(d*7|0)%3],curbM,g,side*(HALFR+.6),.15,z0+d);pb.scale.y=.6}
-  // houses along both sides, facing the street, with a second row further back
-  for(const side of[-1,1])for(const row of[0,1]){let zz=z0+2+rnd()*6;
-    while(zz<z0+CH-4){const P=pick(houseP),s=P.s,x=side*(HALFR+(row?32+rnd()*20:5)+s+rnd()*(row?10:6));
-      if(row&&rnd()<.35){zz+=10;continue}
-      const b=P.g.clone();b.position.set(x,0,zz+s);b.rotation.y=side<0?Math.PI/2:-Math.PI/2;g.add(b);zz+=s*2+3+rnd()*8}}
-  // kelp, rocks, coral, bone ribs of older victims
-  const off=()=>{const sd=rnd()<.5?-1:1;return sd*(HALFR+2+rnd()*rnd()*70)};
-  for(let i=0;i<7;i++){const x=off(),z=z0+rnd()*CH,k=new T.Group();k.position.set(x,0,z);const segs=[];let par=k;const n=5+Math.floor(rnd()*6);
-    for(let j=0;j<n;j++){const sg=new T.Group();sg.position.y=j?2:0;M(stalkG,kelpMs[0],sg,0,1,0);const lf=M(leafG,kelpMs[j%2],sg,.35,1.2,0);lf.scale.set(.9,1.7,.25);lf.rotation.set(0,rnd()*6,.5);par.add(sg);par=sg;segs.push(sg)}
-    g.add(k);kelp.push({segs,ph:rnd()*6,ci})}
-  for(let i=0;i<6;i++){const RP=pick(rockP),r=RP.r,m=M(RP.geo,pick(rockMs),g,off(),r*.3,z0+rnd()*CH);m.rotation.y=rnd()*6;m.castShadow=m.receiveShadow=true}
-  for(let i=0;i<4;i++){const cg=pick(coralP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;g.add(cg)}
-  if(rnd()<.5){const side=rnd()<.5?-1:1,bx=side*(HALFR+14+rnd()*20),bz=z0+rnd()*CH;
-    const rc=ribP.clone();rc.position.set(bx,0,bz);g.add(rc)}
-  scene.add(g);chunks.push(g)}
-function dropChunk(g){scene.remove(g);g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()});
-  for(let i=kelp.length-1;i>=0;i--)if(kelp[i].ci===g.userData.ci)kelp.splice(i,1)}
+  const rd=new T.Mesh(roadGeo,roadMat(ck?0x86705a:Bm.road));rd.rotation.x=-Math.PI/2;rd.position.set(0,.04,z0+CH/2);rd.receiveShadow=true;g.add(rd);
+  for(let d=3;d<CH;d+=10)for(const lx of[-4.5,4.5]){const s=new T.Mesh(dashGeo,dashM);s.rotation.x=-Math.PI/2;s.position.set(lx,.06,z0+d);sg.add(s)}
+  for(let d=1;d<CH;d+=2.2)for(const side of[-1,1]){if(hsh(d,z0,side)<.4)continue;const pb=M(pebG[(d*7|0)%3],curbM,sg,side*(HALFR+.6),.15,z0+d);pb.scale.y=.6}
+  if(ck)caveChunk(g,sg,z0,ck);
+  else{
+    // houses along both sides, facing the street, with a second row further back
+    for(const side of[-1,1])for(const row of[0,1]){let zz=z0+2+rnd()*6;
+      while(zz<z0+CH-4){const P=pick(houseP),s=P.s,x=side*(HALFR+(row?32+rnd()*20:5)+s+rnd()*(row?10:6));
+        if((row&&rnd()<.35)||rnd()>Bm.houses){zz+=10;continue}
+        const b=P.g.clone();b.position.set(x,0,zz+s);b.rotation.y=side<0?Math.PI/2:-Math.PI/2;sg.add(b);zz+=s*2+3+rnd()*8}}
+    const off=()=>{const sd=rnd()<.5?-1:1;return sd*(HALFR+2+rnd()*rnd()*70)};
+    for(let i=0;i<Bm.kelp;i++){const x=off(),z=z0+rnd()*CH;let par=new T.Group();par.position.set(x,0,z);sg.add(par);const n=Bm.kh-2+Math.floor(rnd()*(Bm.kh/2+3));
+      for(let j=0;j<n;j++){const s2=new T.Group();s2.position.y=j?2:0;s2.rotation.set((rnd()-.5)*.12,0,(rnd()-.5)*.14);M(stalkG,kelpMs[0],s2,0,1,0);const lf=M(leafG,kelpMs[j%2],s2,.35,1.2,0);lf.scale.set(.9,1.7,.25);lf.rotation.set(0,rnd()*6,.5);par.add(s2);par=s2}}
+    for(let i=0;i<Bm.rocks;i++){const RP=pick(rockP),r=RP.r,m=M(RP.geo,pick(rockMs),sg,off(),r*.3,z0+rnd()*CH);m.rotation.y=rnd()*6}
+    for(let i=0;i<Bm.coral;i++){const cg=pick(coralP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;cg.scale.setScalar(Bm.cs*(.7+rnd()*.7));sg.add(cg)}
+    for(let i=0;i<Bm.crys;i++){const cg=pick(crysP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;cg.scale.setScalar(.8+rnd()*1.4);sg.add(cg)}
+    if(rnd()<Bm.ribs){const side=rnd()<.5?-1:1,rc=ribB.clone();rc.position.set(side*(HALFR+14+rnd()*20),0,z0+rnd()*CH);sg.add(rc)}}
+  g.add(bake(sg));scene.add(g);chunks.push(g)}
+// Inside a sea cave: an arch of rock plates with gaps in the roof where sunbeams fall through
+function caveChunk(g,sg,z0,k){const S=k*CAVE;
+  for(let s=0;s<10;s++){const zs=z0+2.5+s*5,hole=(s===2||s===7)&&hsh(s,z0,9)<.85;
+    for(let i=0;i<11;i++){if(hole&&(i===5||i===6))continue;const a=(i+.5)/11*Math.PI,r=CR+hsh(i,zs,2)*1.4;
+      const pl=M(plateG[(i+s)%3],caveMs[(i*3+s)%3],sg,Math.cos(a)*r,Math.sin(a)*r,zs);pl.rotation.set((hsh(s,i,4)-.5)*.25,0,a-Math.PI/2)}
+    if(hole){const ac=6/11*Math.PI,hp=V3(Math.cos(ac)*CR,Math.sin(ac)*CR,zs),L=hp.y/-SUN.y,fp=hp.clone().addScaledVector(SUN,L);
+      const bm=new T.Mesh(new T.CylinderGeometry(2.6,3.8,L,12,1,true),beamM);bm.position.lerpVectors(hp,fp,.5);bm.quaternion.setFromUnitVectors(UPV,SUN.clone().negate());g.add(bm);
+      const sp=new T.Mesh(spotG,spotM);sp.rotation.x=-Math.PI/2;sp.position.set(fp.x,.1,fp.z);g.add(sp)}}
+  for(let i=0;i<10;i++){const RP=pick(rockP),sd=rnd()<.5?-1:1,m=M(RP.geo,pick(rockMs),sg,sd*(CR-1.5-rnd()*1.5),RP.r*.3,z0+rnd()*CH);m.rotation.y=rnd()*6}
+  for(let i=0;i<3;i++){const cg=pick(crysP).clone(),sd=rnd()<.5?-1:1;cg.position.set(sd*(CR-2.5),0,z0+rnd()*CH);cg.rotation.set(0,rnd()*6,-sd*.35);sg.add(cg)}
+  if(z0===S)facade(sg,S,-1);if(z0+CH===S+CL)facade(sg,S+CL,1)}
+// The cliff face around each mouth of the cave
+function facade(sg,zf,dir){for(let L=0;L<3;L++){const rad=CR+9+L*11,n=7+L*4;
+  for(let i=0;i<n;i++){const a=-.12+i/(n-1)*(Math.PI+.24),b=M(bigRockG[(i+L)%3],caveMs[(i+L)%3],sg,Math.cos(a)*rad*(1+L*.25),Math.max(1,Math.sin(a)*rad*.9),zf-dir*(6+L*6+hsh(i,L,zf)*4));b.rotation.set(i,L,i*L)}}
+  for(const sd of[-1,1])for(let i=0;i<4;i++){const b=M(bigRockG[i%3],caveMs[i%3],sg,sd*(CR+30+i*12),3+hsh(i,sd,zf)*5,zf-dir*(7+i*3));b.rotation.y=i}}
+function dropChunk(g){scene.remove(g);g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()})}
 
 // Light shafts: soft, flickering, fading toward the seafloor
 const shaftM=new T.ShaderMaterial({uniforms:{uTime:U.uTime},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
@@ -361,7 +413,7 @@ for(let i=0;i<36;i++){const r=Math.max(1.3,5.4-i*.12),g=new T.Group();
   if(i%2===0){const sp=M(new T.ConeGeometry(r*.32,r*1.5,4),spineM,g,0,r*.95,0);sp.rotation.x=-.5}
   if(i%3===1)for(let k=0;k<3;k++){const a=k*2.1+i;M(pustG,pustM,g,Math.cos(a)*r*.92,((k*7)%3-1)*r*.3,Math.sin(a)*r*.92)}
   if(i%6===3){const ex=(i%12===3?1:-1)*r*.85;const e=M(new T.IcosahedronGeometry(r*.3,1),eyeM,g,ex,r*.3,0);M(new T.BoxGeometry(r*.07,r*.4,r*.1),pupM,g,ex*1.3,r*.3,0)}
-  serp.add(g);body.push({g,r})}
+  const gb=bake(g);serp.add(gb);body.push({g:gb,r})}
 serp.traverse(m=>{if(m.isMesh)m.castShadow=true});
 
 // ---- Obstacles and pearls ----
@@ -380,15 +432,17 @@ function makeOb(x,z,jump){let r,kind,g;
   else if(Math.random()<.55){kind='boulder';g=obP.boulder[Math.floor(Math.random()*4)].clone();r=2.5}
   else{kind='bone';g=obP.bone.clone();r=2.2}
   g.position.set(x,0,z);g.rotation.y=Math.random()*6;scene.add(g);obs.push({g,x,z,r,h:jump?(kind==='urchin'?2.7:3):99,jump,alive:true})}
-function makePearl(x,z){const m=new T.Mesh(pearlG,pearlM);m.position.set(x,1.4,z);m.castShadow=true;scene.add(m);pearls.push({m,x,z,alive:true})}
+const goldM=mat(0xffd76e,{roughness:.2,metalness:.4,emissive:0xffa820,emissiveIntensity:.55});
+function makePearl(x,z,gold){const m=new T.Mesh(pearlG,gold?goldM:pearlM);m.position.set(x,1.4,z);m.castShadow=true;if(gold)m.scale.setScalar(1.3);scene.add(m);pearls.push({m,x,z,alive:true,gold})}
 // Difficulty steps up every 500 m: rows get closer together, more lanes get blocked, fewer things can be jumped
 const STEP=500,lvlOf=z=>Math.floor(z/STEP);
 function rules(l){return{gapM:Math.max(13,46-l*7),two:Math.min(.65,l*.16),three:l>=4?Math.min(.35,(l-3)*.1):0,jump:Math.max(.45,.75-l*.06)}}
 let nextRow=70,lastLvl=0,lvlT;
-function spawnRow(z){const R=rules(lvlOf(z)),free=[0,1,2,3,4].sort(()=>Math.random()-.5),roll=Math.random(),n=roll<R.three?3:roll<R.three+R.two?2:1;
+function spawnRow(z){const R=rules(lvlOf(z)),ck=caveK(z),free=[0,1,2,3,4].sort(()=>Math.random()-.5),roll=Math.random(),n=ck?(roll<.25&&lvlOf(z)>=2?2:1):roll<R.three?3:roll<R.three+R.two?2:1;
   for(let k=0;k<n;k++){const li=free.pop();makeOb(LANES[li]+(Math.random()-.5)*1.4,z,Math.random()<R.jump)}
-  if(Math.random()<.5&&free.length>1){const li=free.pop();for(let k=0;k<4;k++)makePearl(LANES[li],z+3+k*3)}
-  if(z>=nextPowZ&&free.length){nextPowZ=z+200+Math.random()*180;const w=Math.random(),kind=w<.3?'shield':w<.58?'tank':w<.82?'magnet':'ink';makePow(LANES[free.pop()],z+6,kind)}}
+  if(ck){for(let q=0;q<2&&free.length>1;q++){const li=free.pop();for(let k=0;k<5;k++)makePearl(LANES[li],z+3+k*3,true)}if(nextPowZ>z+130)nextPowZ=z}
+  else if(Math.random()<.5&&free.length>1){const li=free.pop();for(let k=0;k<4;k++)makePearl(LANES[li],z+3+k*3)}
+  if(z>=nextPowZ&&free.length){nextPowZ=z+(ck?90+Math.random()*40:200+Math.random()*180);const w=Math.random(),kind=w<.3?'shield':w<.58?'tank':w<.82?'magnet':'ink';makePow(LANES[free.pop()],z+6,kind)}}
 
 // ---- Particles: soft sprites drawn as GPU points, simulated in plain arrays ----
 function makeTex(kind){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
@@ -481,6 +535,9 @@ const sfx={
     const g=ac.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.45,t0+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+.5);src.connect(f);f.connect(g);g.connect(sfxG);src.start(t0);src.stop(t0+.55);tone(520,.25,'sine',.14,0,180)},
   splash:v=>{if(!ac)return;const t0=ac.currentTime,src=ac.createBufferSource();src.buffer=noise();const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(1800,t0);f.frequency.exponentialRampToValueAtTime(250,t0+.6);
     const g=ac.createGain();g.gain.setValueAtTime(.5*v,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.65);src.connect(f);f.connect(g);g.connect(sfxG);src.start(t0);src.stop(t0+.7);tone(140,.3,'sine',.25*v,0,50)},
+  creak:()=>{tone(95,.7,'sawtooth',.07,0,55);tone(140,.4,'square',.03,.1,70)},
+  crash:v=>{if(!ac)return;const t0=ac.currentTime,src=ac.createBufferSource();src.buffer=noise();const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(1100,t0);f.frequency.exponentialRampToValueAtTime(120,t0+.5);
+    const g=ac.createGain();g.gain.setValueAtTime(.7*v,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.55);src.connect(f);f.connect(g);g.connect(sfxG);src.start(t0);src.stop(t0+.6);tone(70,.4,'square',.2*v,0,35)},
   burp:()=>{tone(72,1,'sawtooth',.3,0,44);tone(54,1,'square',.12,.02,36);for(let i=0;i<6;i++)tone(400+Math.random()*600,.1,'sine',.12,.2+i*.1,1300)}};
 const mf=n=>440*2**((n-69)/12),BASS=[45,45,48,45,44,45,40,41];
 let mNext=0,mStep=0;
@@ -520,7 +577,7 @@ document.getElementById('bestT').textContent=best?'Best run: '+best+' m':'';
 function clearWorld(){while(chunks.length)dropChunk(chunks.pop());for(const o of obs){scene.remove(o.g);o.g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()})}obs.length=0;
   for(const p of pearls)scene.remove(p.m);pearls.length=0}
 function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assign(st,{x:0,y:0,z:0,v:20,vx:0,vy:0,boost:1});
-  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;clearPows();nextPowZ=170;recoil=0;active.shield=active.tank=active.magnet=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);resetAmbush();
+  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;clearPows();nextPowZ=170;recoil=0;active.shield=active.tank=active.magnet=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);resetAmbush();resetCave();
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
 // ---- Full screen ----
@@ -591,9 +648,9 @@ function drawWarn(){let n=0;if(fw>.35){for(const d of warnPool)d.hidden=true;ret
 const RD=2.6;
 const ringM=new T.MeshBasicMaterial({color:0xff6a7a,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
 const ring=new T.Mesh(new T.TorusGeometry(1,.12,6,40),ringM);ring.visible=false;scene.add(ring);
-function roar(){if(roarT>0)return;roarT=RD;nextRoar=12+Math.random()*8-danger*4;sfx.roar();
+function roar(){if(roarT>0||awayOn||away>.05)return;roarT=RD;nextRoar=12+Math.random()*8-danger*4;sfx.roar();
   ring.visible=true;ring.position.copy(head.position).add(new T.Vector3(0,-1,8));ring.lookAt(cam.position);ring.scale.setScalar(1);
-  if(HYDRA_AMBUSH&&state==='run'&&!hyd.on&&hyd.pend<0&&hyd.cool<=0)hyd.pend=.9}
+  if(HYDRA_AMBUSH&&state==='run'&&!hyd.on&&hyd.pend<0&&hyd.cool<=0&&(Math.floor(st.z/CAVE)+1)*CAVE-st.z>520)hyd.pend=.9}
 const eyeBase=[eyeM.emissiveIntensity,eyeRM.emissiveIntensity];
 
 // ---- What's left of the Clamcar ----
@@ -717,6 +774,7 @@ function shoot(){const L=lvlOf(st.z),cand=[];hyd.shotT=Math.max(.75,1.7-L*.12)*(
   h.mk=addMarker(h.tgt.x,h.tgt.z,lead);sfx.charge()}
 function stepAmbush(dt){
   if(hyd.pend>=0){hyd.pend-=dt;if(hyd.pend<0)startAmbush()}
+  if(hyd.on&&(Math.floor(st.z/CAVE)+1)*CAVE-st.z<90)endAmbush();
   if(hyd.on){hyd.t+=dt;if(hyd.t>PH)endAmbush();else if(hyd.t>2.2&&hyd.t<PH-2){hyd.shotT-=dt;if(hyd.shotT<0)shoot()}}
   else hyd.cool=Math.max(0,hyd.cool-dt)}
 function animAmbush(dt){
@@ -742,14 +800,45 @@ function animAmbush(dt){
         h.segs[j].position.set(b*cx+d*h.cur.x+w,b*cy+d*(h.cur.y-.3),b*cz+d*h.cur.z+w*.6);h.segs[j].rotation.y=t*.3+j}}}
   stepMarkers(dt);stepJets(dt);stepSplashes(dt)}
 
+// ---- Sea caves: the serpent can't follow, so it circles round over the rock and meets you at the far end ----
+let caveIn=0,away=0,awayOn=false,dropT=1,cvL=0;const caveCol=new T.Color(0x07161c),tmpCol=new T.Color();
+function banner(a,b){lvlEl.innerHTML=a+'<small>'+b+'</small>';lvlEl.classList.add('on');clearTimeout(lvlT);lvlT=setTimeout(()=>lvlEl.classList.remove('on'),2600)}
+const dropG=[0,1].map(i=>jit(new T.ConeGeometry(1.1+i*.3,4.2,6),.35)),drops=[];
+function spawnDrop(){let x=RND()<.6?st.x+st.vx*.4:LANES[Math.floor(RND()*5)];x=Math.max(-HALFR+1.5,Math.min(HALFR-1.5,x));
+  const y0=Math.sqrt(CR*CR-x*x)-2.4,lead=.75+Math.sqrt(2*(y0-1.8)/60),z=st.z+st.v*lead;
+  let d=drops.find(d=>!d.on);if(!d){const m=new T.Mesh(dropG[drops.length%2],caveMs[drops.length%3]);m.rotation.x=Math.PI;m.castShadow=true;scene.add(m);d={m};drops.push(d)}
+  Object.assign(d,{on:true,t:0,x,z,y:y0,vy:0,mk:addMarker(x,z,lead)});d.m.visible=true;d.m.position.set(x,y0,z);sfx.creak()}
+function stepDrops(dt){for(const d of drops){if(!d.on)continue;d.t+=dt;
+  if(d.t<.75){d.m.position.x=d.x+Math.sin(t*60)*.14*(d.t/.75);if(RND()<dt*25)dustPS.spawn({x:d.x+(RND()-.5)*2,y:d.y+1.2,z:d.z+(RND()-.5)*2,vy:-2-RND()*2,life:.8,s0:.4,s1:1.1,r:.75,g:.7,b:.66,a:.6})}
+  else{d.vy-=60*dt;d.y+=d.vy*dt;d.m.position.set(d.x,d.y,d.z);if(d.y<=1.8){d.on=false;d.m.visible=false;dropHit(d)}}}}
+function dropHit(d){if(d.mk)d.mk.hit=0;const x=d.x,z=d.z;
+  for(let i=0;i<14;i++)puff(x,.4,z,(RND()-.5)*12,2+RND()*4,(RND()-.5)*12,1);stars(x,1,z,14,9,.8,.75,.9,.9);
+  for(let i=0;i<10;i++)dustPS.spawn({x,y:1,z,vx:(RND()-.5)*9,vy:4+RND()*6,vz:(RND()-.5)*9,gr:-18,life:.7,s0:.5,s1:.3,r:.35,g:.32,b:.42,a:.95});
+  const dd=Math.hypot(st.x-x,st.z-z);sfx.crash(Math.max(.25,1-dd/50));
+  if(state==='run'&&dd<2.9&&st.y<3.5){
+    if(active.shield>0){popAt(V3(st.x,4,st.z),'Blocked!','p');stars(st.x,2,st.z,18,10,.6,1,1,1);shake=Math.max(shake,.3)}
+    else{stun=Math.max(stun,.85);gap-=3;popAt(V3(st.x,3.5,st.z),'Bonk!','h');sus.vp+=6;sus.vy-=3;sus.vr+=(RND()-.5)*8;shake=Math.max(shake,.8);sfx.bonk()}}
+  else if(dd<8&&state==='run')shake=Math.max(shake,.35)}
+function stepCave(dt){const kc=Math.floor(st.z/CAVE),ck=caveK(st.z);
+  awayOn=kc>=1&&st.z>=kc*CAVE-8&&st.z-gap<kc*CAVE+CL+6;
+  if(ck&&ck!==caveIn){caveIn=ck;banner('Sea cave','The serpent is circling round · grab the treasure');if(hyd.on)endAmbush();hyd.pend=-1}
+  if(!ck&&caveIn){caveIn=0;const Bm=BIOMES[biomeAt(st.z)];banner(Bm.name,Bm.sub)}
+  if(ck&&st.z-ck*CAVE>30&&ck*CAVE+CL-st.z>45){dropT-=dt;if(dropT<0){dropT=Math.max(.9,2-lvlOf(st.z)*.12)*(.7+RND()*.6);spawnDrop()}}}
+function resetCave(){caveIn=0;away=0;awayOn=false;dropT=1;for(const d of drops){d.on=false;d.m.visible=false}}
+function animCave(dt){away=Math.max(0,Math.min(1,away+(awayOn&&state==='run'?dt/1.2:-dt/2.2)));stepDrops(dt);
+  cvL+=((caveK(cam.position.z)?1:0)-cvL)*Math.min(1,dt*2.5);
+  tmpCol.set(BIOMES[biomeAt(st.z)].water).lerp(caveCol,cvL);scene.fog.color.lerp(tmpCol,Math.min(1,dt*2));scene.background.copy(scene.fog.color);
+  scene.fog.near=lerp(30,10,cvL);scene.fog.far=lerp(165,120,cvL);PU.uFogN.value=scene.fog.near;PU.uFogF.value=scene.fog.far;
+  hemi.intensity=lerp(.55,.2,cvL);lamp.intensity=lerp(.8,2.6,cvL);shaftG.visible=cvL<.5}
+
 // ---- Loop ----
 const lvChip=document.getElementById('lvChip'),progEl=document.getElementById('prog'),dngm=document.getElementById('dngm'),bstm=document.getElementById('bstm'),distEl=document.getElementById('dist'),bstEl=document.getElementById('bst'),dngEl=document.getElementById('dng'),plEl=document.getElementById('pl');
 document.getElementById('bs').textContent=best;
 let last=performance.now(),t=0,bubT=0,wasBoost=false;
-function world(){const ci=Math.floor(st.z/CH);
-  while(!chunks.length||chunks[chunks.length-1].userData.ci<ci+3)makeChunk(chunks.length?chunks[chunks.length-1].userData.ci+1:ci-4);
+function world(){const ci=Math.floor(st.z/CH);let nb=chunks.length<5?99:1;
+  while((!chunks.length||chunks[chunks.length-1].userData.ci<ci+3)&&nb-->0)makeChunk(chunks.length?chunks[chunks.length-1].userData.ci+1:ci-4);
   while(chunks.length&&chunks[0].userData.ci<ci-4)dropChunk(chunks.shift());
-  if(state==='run')while(nextRow<st.z+140){spawnRow(nextRow);nextRow+=(rules(lvlOf(nextRow)).gapM+st.v*.35+Math.random()*8)*(hyd.on||hyd.pend>=0?1.5:1)}
+  if(state==='run')while(nextRow<st.z+140){spawnRow(nextRow);nextRow+=(rules(lvlOf(nextRow)).gapM+st.v*.35+Math.random()*8)*(hyd.on||hyd.pend>=0?1.5:caveK(nextRow)?1.25:1)}
   if(state==='run'&&lvlOf(st.z)>lastLvl){lastLvl=lvlOf(st.z);lvlEl.innerHTML=`Level ${lastLvl+1}<small>${lastLvl*STEP} m · the road gets busier</small>`;lvlEl.classList.add('on');clearTimeout(lvlT);lvlT=setTimeout(()=>lvlEl.classList.remove('on'),2600);roar();for(let i=0;i<30;i++){const a=i/30*6.28;starPS.spawn({x:st.x+Math.cos(a)*3,y:1.2,z:st.z+Math.sin(a)*3,vx:Math.cos(a)*9,vy:1+RND()*2,vz:Math.sin(a)*9,dr:2,life:.8,s0:1.2,s1:.2,r:1,g:.85,b:.5,a:1})}}
   for(let i=obs.length-1;i>=0;i--)if(obs[i].z<st.z-150){scene.remove(obs[i].g);obs[i].g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()});obs.splice(i,1)}
   for(let i=pearls.length-1;i>=0;i--)if(pearls[i].z<st.z-150||!pearls[i].alive){scene.remove(pearls[i].m);pearls.splice(i,1)}
@@ -780,13 +869,14 @@ function step(dt){
   for(const o of obs){if(o.passed||st.z<o.z+o.r)continue;o.passed=true;
     if(o.alive&&Math.abs(st.x-o.x)<o.r+3.6){closeN++;st.boost=Math.min(1,st.boost+.08);const jumped=st.y>.6;popAt(V3(st.x,4,st.z),jumped?'Clean jump!':'Close call!','c');
       for(let i=0;i<10;i++)glowPS.spawn({x:st.x+(RND()-.5)*4,y:st.y+.5+RND()*2,z:st.z-1,vz:-14-RND()*8,life:.45,s0:.5,s1:.1,r:1,g:.95,b:.6,a:.9})}}
-  for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN++;st.boost=Math.min(1,st.boost+.25);stars(p.x,1.4,p.z,22,9,.6,.95,1,1.2);glowPS.spawn({x:p.x,y:1.4,z:p.z,life:.35,s0:2,s1:6,r:.5,g:.9,b:1,a:.8});popAt(V3(p.x,3,p.z),'+ boost','p');sfx.pearl()}}
-  const S=B+1.1+Math.max(0,gap-30)*.3;gap=Math.min(42,gap+(st.v-S)*dt);
-  danger=Math.max(0,Math.min(1,(26-gap)/19));
-  if(gap<6.5)caught();
+  for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN+=p.gold?3:1;st.boost=Math.min(1,st.boost+(p.gold?.35:.25));if(p.gold)stars(p.x,1.4,p.z,22,9,1,.85,.4,1.3);else stars(p.x,1.4,p.z,22,9,.6,.95,1,1.2);glowPS.spawn({x:p.x,y:1.4,z:p.z,life:.35,s0:2,s1:6,r:.5,g:.9,b:1,a:.8});popAt(V3(p.x,3,p.z),p.gold?'+3 treasure':'+ boost','p');sfx.pearl()}}
+  stepCave(dt);
+  if(awayOn)gap=Math.max(12,gap);else{const S=B+1.1+Math.max(0,gap-30)*.3;gap=Math.min(42,gap+(st.v-S)*dt)}
+  danger=Math.max(0,Math.min(1,(26-gap)/19))*(1-away);
+  if(gap<6.5&&!awayOn&&away<.3)caught();
   if(engG){engG.gain.setTargetAtTime(.05+st.v/49*.1,ac.currentTime,.1);engO.frequency.setTargetAtTime(40+st.v*2.6,ac.currentTime,.1)}
   nextGrowl-=dt;if(nextGrowl<0){sfx.growl();nextGrowl=5+Math.random()*4}
-  stepAmbush(dt);if(!hyd.on&&hyd.pend<0){nextRoar-=dt;if(nextRoar<0)roar()}
+  stepAmbush(dt);if(!hyd.on&&hyd.pend<0&&!awayOn){nextRoar-=dt;if(nextRoar<0)roar()}
   bubT+=dt;const rate=boosting?.015:.07;
   while(bubT>rate){bubT-=rate;bubble(st.x+(Math.random()-.5)*.6,st.y+1.4,st.z-3.6,boosting)}
   distEl.textContent=Math.floor(st.z);lvChip.textContent='Level '+(lvlOf(st.z)+1);progEl.style.width=((st.z%STEP)/STEP*100)+'%';dngm.classList.toggle('hot',danger>.55);bstm.classList.toggle('on',boosting);bstEl.style.width=(st.boost*100)+'%';dngEl.style.width=(Math.max(.04,1-(gap-6.5)/35.5)*100)+'%';plEl.textContent=pearlsN;
@@ -806,7 +896,7 @@ function animate(dt){
     puff(st.x+sd*2,.25,st.z-1.6,sd*(1+Math.random()*2)-st.vx*.15,1.2+Math.random()*2.2,-1-Math.random()*3)}}
   for(const d of dust){const u=d.userData;if(!d.visible)continue;u.life-=dt;u.v.y-=7*dt;u.v.multiplyScalar(1-dt*1.5);d.position.addScaledVector(u.v,dt);
     if(d.position.y<.15){d.position.y=.15;u.v.y=0}d.rotation.x+=u.w*dt;d.rotation.z+=u.w*.7*dt;const k=Math.max(0,u.life/u.max);d.scale.setScalar(.4+k);d.visible=u.life>0}
-  animAmbush(dt);
+  animAmbush(dt);animCave(dt);
   {const p=moteGeo.attributes.position,cz=cam.position.z+(fw>.5?111:0);for(let i=0;i<MOTES;i++){let z=p.getZ(i);if(z>cz+2)z-=115;else if(z<cz-113)z+=115;p.setZ(i,z);p.setX(i,p.getX(i)+Math.sin(t*.6+i)*dt*.4)}p.needsUpdate=true}
   top.rotation.x=-.22-Math.sin(t*6)*.06-(wasBoost?.15:0);
   prop.rotation.z+=dt*(6+st.v*1.2);for(const w of wheels)w.rotation.x+=st.v*dt/.75;
@@ -829,7 +919,7 @@ function animate(dt){
     if(p>=2.6&&!burped){burped=true;sfx.burp();for(let i=0;i<24;i++)bubble(hx+(Math.random()-.5)*4,hy-1,hz+9,true)}
   }else{
     sx+=(st.x*.8-sx)*Math.min(1,dt*(1.3+danger*1.5));
-    hz=st.z-gap+snapA*3.2-recoil*5-fw*24;hy=9.5+Math.sin(t*1.1)*1.4*(1-danger*.6)-danger*3.6+env*4-fw*4;hx=sx+Math.sin(t*.7)*1.8*(1-danger*.6);
+    const AW=ease(away);hz=st.z-gap+snapA*3.2-recoil*5-fw*24-AW*10;hy=9.5+Math.sin(t*1.1)*1.4*(1-danger*.6)-danger*3.6+env*4-fw*4+AW*36;hx=sx+Math.sin(t*.7)*1.8*(1-danger*.6);
     rx=-.12-env*.55-recoil*.5+Math.sin(t*40)*(env*.03+recoil*.08)+danger*.3+Math.sin(t*1.3)*.05+snapA*.15;ry=Math.sin(t*.7)*.14*(1-danger*.5)+(st.x-sx)*.03;rz=Math.sin(t*.9)*.08;
     open=Math.max(.28+(.5+.5*Math.sin(t*2.4))*.35+danger*.5,env*1.3)*(1-snapA*.95)}
   head.position.set(hx,hy,hz);head.rotation.set(rx,ry,rz);
@@ -845,7 +935,6 @@ function animate(dt){
     const bp=state==='over'&&overT>1.15?(overT-1.15)*11:-99;b.g.scale.setScalar(1+.75*Math.exp(-((i-bp)**2)/2.5))}
   if(Math.random()<dt*4)bubble(head.position.x+(Math.random()-.5)*6,hy-2,hz+8,true);
   // world life
-  for(const k of kelp)k.segs.forEach((s,i)=>{s.rotation.z=Math.sin(t*1.2+k.ph+i*.6)*.12;s.rotation.x=Math.cos(t*.9+k.ph+i*.5)*.08});
   for(const p of pearls){p.m.rotation.y+=dt*2;p.m.position.y=1.4+Math.sin(t*3+p.z)*.25}
   for(const p of pows){if(!p.alive)continue;p.core.rotation.y+=dt*2.5;p.core.rotation.x+=dt*1.3;p.rg.rotation.z+=dt*2;p.rg2.rotation.y+=dt*3;p.g.position.y=1.9+Math.sin(t*2.5+p.z)*.35;
     if(RND()<dt*14){const c=powMat[p.kind][2].color;glowPS.spawn({x:p.x+(RND()-.5)*2,y:p.g.position.y+(RND()-.5)*2,z:p.z+(RND()-.5)*2,vy:.8,life:.8,s0:.9,s1:.1,r:c.r,g:c.g,b:c.b,a:.9})}}
@@ -882,7 +971,13 @@ function animate(dt){
   U.uTime.value=t;U.uBoost.value+=((wasBoost&&state==='run'&&!paused?1:0)-U.uBoost.value)*Math.min(1,dt*5);U.uBoost.value=Math.max(U.uBoost.value,kick);
   postU.uDanger.value+=((state==='over'?1:Math.min(1,danger+env*.6))-postU.uDanger.value)*Math.min(1,dt*3);
 }
-function frameLoop(now){const rdt=Math.min(.05,(now-last)/1000);last=now;
+// Frame pacing: no frame cap (runs at the display's rate, 120 Hz included), lightly smoothed timestep, and render resolution that
+// drops when frames run long and climbs back when there is headroom
+let dtS=1/60,ftA=16.7,ftB=16.7,qT=0,pr=Math.min(devicePixelRatio,1.25);const prMax=Math.min(devicePixelRatio,1.5);
+function quality(raw){const ms=raw*1000;if(ms>0&&ms<100){ftA+=(ms-ftA)*.05;ftB=Math.min(ftB+.004,ms)}
+  qT+=raw;if(qT>1){qT=0;let np=pr;if(ftA>ftB*1.3+1)np=Math.max(.6,pr-.1);else if(ftA<ftB*1.08&&pr<prMax)np=Math.min(prMax,pr+.05);
+    if(np!==pr){pr=np;renderer.setPixelRatio(pr);resize()}}}
+function frameLoop(now){const raw=(now-last)/1000;last=now;quality(raw);const r0=Math.min(.05,Math.max(0,raw));dtS+=(r0-dtS)*.35;if(Math.abs(r0-dtS)>.02)dtS=r0;const rdt=dtS;
   const dt=state==='over'&&overT>.45&&overT<1.1?rdt*.33:rdt;
   if(!paused){t+=dt;
     if(state==='run')step(dt);
