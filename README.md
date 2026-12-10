@@ -1,49 +1,174 @@
 # Bubblebay
 
-Two low-poly underwater driving games built with Three.js, set in Bubblebay, a seafloor town. You drive the Clamcar, a clam-shell car with a propeller.
+Two low-poly underwater driving games built with Three.js, set in Bubblebay, a seafloor town. You drive the **Clamcar**, a clam-shell car with a propeller.
 
-- **Delivery** (`delivery.html`): drive around town, pick up packages and deliver them before the timer runs out.
-- **Serpent Chase** (`chase.html`): an endless run toward the camera while a giant eldritch sea serpent chases you.
+![The Bubblebay game picker](docs/images/menu.jpg)
 
-Open `index.html` to pick a game. No build step: each game is one HTML file that loads Three.js r128 from cdnjs. Serve the folder with any static server (for example `python3 -m http.server`) or GitHub Pages.
-
-## Controls
-
-| | Delivery | Serpent Chase |
-|---|---|---|
-| Drive | W/S or ↑/↓ | automatic |
-| Steer | A/D or ←/→ | A/D or ←/→ |
-| Boost | Shift | Shift |
-| Jump | Space | Space |
-| Other | N skip job, R reset, F full screen, P pause, M mute, G effects | F full screen, P pause, M mute, G effects, Enter retry |
-
-In Serpent Chase the road starts almost empty and gets busier every 500 m: rows of obstacles come closer together, more lanes get blocked, and fewer obstacles can be jumped.
-
-### Power-ups (Serpent Chase)
-
-Glowing orbs appear on the road every 200 to 380 m, with a ★ warning chip at the bottom of the screen. Drive through one to collect it.
-
-| Orb | Effect |
+| | |
 |---|---|
-| Bubble Shield (cyan) | 8 s of immunity: obstacles you hit are smashed instead of slowing you |
-| Boost Tank (gold) | Fills the boost meter, and boosting costs nothing for 5 s |
-| Pearl Magnet (pink) | Pulls nearby pearls to the car for 10 s |
-| Ink Blast (violet) | Squirts ink in the serpent's face and pushes it back 13 m |
+| **Delivery** (`delivery.html`) | Drive around town, pick up packages and deliver them before the timer runs out. |
+| **Serpent Chase** (`chase.html`) | An endless run toward the camera while a giant eldritch sea serpent chases you through town, kelp forests and sea caves. |
 
-### Hydra ambush (Serpent Chase)
+**Contents:** [Getting started](#getting-started) · [Delivery tutorial](#delivery-tutorial) · [Serpent Chase tutorial](#serpent-chase-tutorial) · [Tips](#tips) · [Tuning](#tuning) · [Performance](#performance) · [Project files](#project-files)
 
-When the serpent roars (at most once every few seconds after an ambush ends), the camera swings around behind the Clamcar so you look down the road ahead. A small brood serpent and a hydra rise beside the road and spit hydro jets. A red target mark shows where each jet will land: steer off it or jump. A hit slows you down like an obstacle does, and the Bubble Shield blocks it. After about 14 s they sink back into the sand and the camera swings back to the normal chase view. While the view is reversed, steering keys still follow the screen (left goes left).
+---
 
-To turn the ambush off, set `HYDRA_AMBUSH` to `false` in `chase.html`.
+## Getting started
 
-### Sea caves and new scenery (Serpent Chase)
+There's no build step. Each game is one HTML file that loads Three.js r128 from cdnjs.
 
-Every 1500 m the road runs through a 300 m sea cave. The serpent can't follow you in, so it circles round over the rock and drops back in behind you at the far end. Inside, sunbeams fall through holes in the roof, and the road is full of gold treasure pearls (worth 3 each) and extra power-up orbs. Rocks also drop from the ceiling: a red target mark shows where each one will land. After each cave the scenery changes, from the town to the Kelp Forest to the Glow Reef and round again. `CAVE` and `CL` in `chase.html` set how often caves appear and how long they are.
+1. Clone the repository.
+2. Serve the folder with any static server, for example:
+   ```sh
+   python3 -m http.server 8000
+   ```
+3. Open <http://localhost:8000> and pick a game. You can also link straight to a game with `index.html#delivery` or `index.html#chase`.
 
-### Performance
+GitHub Pages works too: point it at the `main` branch.
 
-Scenery is merged into one mesh per material (about 700 draw calls per frame instead of 2,700), and kelp sways in the vertex shader. There is no frame cap, so the game runs at your display's refresh rate (120 Hz included). Render resolution drops automatically when frames run long and climbs back when there is headroom.
+> Pressing **Play** switches to full screen. Press **F** to leave or re-enter it. If the browser blocks full screen, the game fills the window instead.
 
-### Music and fps counter
+---
 
-Serpent Chase has its own looping chase theme, synthesized in the browser. It speeds up and gets fuller as the serpent closes in or a hydra ambush starts, and it sounds muffled and echoey inside sea caves. Delivery keeps its lighter town tune. M mutes both. Both games show a frame-rate counter at the top right: green at 55 fps or more, yellow from 30, red below 30.
+## Delivery tutorial
+
+![Delivery: follow the red arrow](docs/images/delivery.jpg)
+
+1. **Follow the red arrow.** It floats over the Clamcar and points to your next pickup. A yellow beacon marks the pickup spot itself.
+2. **Drive into the beacon** to pick up the package. It appears on the car's roof, and the beacon turns mint green at the drop-off.
+3. **Deliver it before the timer runs out.** Faster deliveries score more. If you run out of time, the package goes soggy and you get a new job.
+4. **Use the minimap** (top right) to plan a route through the streets.
+
+<img src="docs/images/controls-delivery.svg" alt="Delivery controls: W/S drive, A/D steer, Shift boost, Space jump, N skip job, R reset, P/M/F/G pause, mute, full screen, effects" width="640">
+
+---
+
+## Serpent Chase tutorial
+
+### 1. The goal
+
+The Clamcar drives on its own, toward the camera. The serpent is always behind it, on screen. Survive as long as you can. Your score is the distance you cover.
+
+![Serpent Chase: the car drives toward the camera with the serpent behind it](docs/images/chase-run.jpg)
+
+<img src="docs/images/controls-chase.svg" alt="Serpent Chase controls: A/D steer, Shift boost, Space jump, P pause, M mute, F full screen, G effects, Enter retry" width="640">
+
+### 2. Read the HUD
+
+- **Distance** and **level** are at the top left, with a bar showing progress to the next level.
+- The **cyan meter** is your boost.
+- The **red meter** shows how close the serpent is. When it fills, the screen pulses red, a heartbeat plays, and the serpent starts snapping.
+- **Chips at the bottom of the screen** warn you about what's coming. The road comes from behind the camera, so these are your early warning:
+  - **▲ Jump**: an urchin or crate. Jump it with Space.
+  - **✕ Dodge**: a boulder or bone spire. You can't jump it, so steer around it.
+  - **★ name**: a power-up orb.
+
+Hitting an obstacle slows you down and lets the serpent close in. Passing one closely gives a **Close call!** and a little boost.
+
+### 3. Pearls, boost and power-ups
+
+White pearls refill your boost. Hold **Shift** to bubble-boost away from the serpent.
+
+<img src="docs/images/powerups.svg" alt="Power-up orbs: Bubble Shield, Boost Tank, Pearl Magnet, Ink Blast" width="640">
+
+![The Bubble Shield around the Clamcar](docs/images/shield.jpg)
+
+While a power-up is active, a timer chip shows under the HUD.
+
+### 4. Levels
+
+The road starts almost empty. Every 500 m you go up a level: rows of obstacles come closer together, more lanes get blocked, and fewer obstacles can be jumped. The serpent roars at each new level.
+
+<img src="docs/images/run-timeline.svg" alt="Timeline of a run: Bubblebay to 1500 m, a sea cave, the Kelp Forest, another cave, then the Glow Reef" width="860">
+
+### 5. The roar and the hydra ambush
+
+Now and then the serpent rears up and **roars**, and a shockwave rolls out.
+
+![The serpent roars](docs/images/roar.jpg)
+
+Then the camera swings round **behind** the Clamcar, so you're looking down the road ahead. A purple brood serpent and a teal hydra rise from the sand beside the road and spit **hydro jets** at you.
+
+- A **red target mark** appears where each jet will land. A ring closes in on it as the jet gets closer.
+- **Steer off the mark** (or jump). A hit leaves you **Soaked!** and slows you down. The Bubble Shield blocks jets.
+- Steering still follows the screen while the view is turned around: left is still left.
+- After about 14 seconds the creatures sink back into the sand and the camera swings back.
+
+<p>
+<img src="docs/images/hydra-ambush.jpg" alt="Hydra ambush: hydras charge their jets while a red target mark appears on the road" width="49%">
+<img src="docs/images/hydra-soaked.jpg" alt="A hydro jet splashes down on the Clamcar" width="49%">
+</p>
+
+### 6. Sea caves
+
+Every 1,500 m the road runs into a **sea cave**. The serpent can't follow you in, so it circles round over the rock and drops back in behind you at the far end.
+
+- Sunbeams fall through holes in the roof.
+- **Gold treasure pearls** are worth 3 pearls each, and power-ups are more common.
+- **Rocks drop from the ceiling.** A red mark shows where each one will land, so steer clear.
+
+<p>
+<img src="docs/images/cave-traps.jpg" alt="Inside a sea cave: a red target mark under a falling rock" width="49%">
+<img src="docs/images/cave-treasure.jpg" alt="Inside a sea cave: rows of gold treasure pearls" width="49%">
+</p>
+
+### 7. New scenery
+
+Each cave leads somewhere new: Bubblebay town, then the **Kelp Forest**, then the **Glow Reef**, and round again.
+
+<p>
+<img src="docs/images/cave-exit-kelp.jpg" alt="Leaving a sea cave into the Kelp Forest, the serpent dropping back in over the rock" width="49%">
+<img src="docs/images/glow-reef.jpg" alt="The Glow Reef, with pale purple sand and glowing crystals" width="49%">
+</p>
+
+### 8. Getting caught
+
+When the serpent reaches you, it rears up, strikes, swallows the Clamcar and burps. Then you see your distance, level, pearls and close calls. Press **Enter** or **Run again** to start a new run.
+
+![The catch: strike, swallow, results](docs/images/catch-sequence.jpg)
+
+---
+
+## Tips
+
+- **Watch the bottom of the screen.** Warning chips get bigger and brighter as obstacles get closer.
+- **Save boost** for when the red meter is high, not for the empty road at the start.
+- **Thread pearl lines.** Each pearl refills a quarter of the boost meter.
+- **Ink Blast** is your panic button when the serpent is about to catch you.
+- **In an ambush,** move as soon as a mark appears under you. The jets are aimed where you're going to be.
+- **In caves,** you're safe from the serpent, so take risks for the gold pearls.
+
+---
+
+## Music and sound
+
+Everything you hear is synthesized live in the browser, with no audio files. Serpent Chase has a looping minor-key chase theme. It speeds up and gets fuller as the serpent closes in or a hydra ambush starts, and it sounds muffled and echoey inside caves. Delivery has a lighter town tune. **M** mutes everything. Both games show an **fps counter** at the top right: green at 55 fps or more, yellow from 30, red below 30.
+
+## Tuning
+
+These constants near the top of each section in `chase.html` are easy to change:
+
+| Constant | Default | What it does |
+|---|---|---|
+| `STEP` | `500` | Metres per difficulty level |
+| `CAVE`, `CL` | `1500`, `300` | How often a sea cave appears, and how long it is (in metres) |
+| `HYDRA_AMBUSH` | `true` | Set to `false` to turn the hydra ambush off |
+| `PH` | `14` | How long an ambush lasts (in seconds) |
+
+## Performance
+
+- The scenery for each 50 m stretch of road is merged into one mesh per material, about 700 draw calls per frame instead of 2,700.
+- Kelp sways in the vertex shader.
+- New road is built one stretch per frame, and the timestep is lightly smoothed.
+- There's no frame cap, so the game runs at your display's refresh rate (120 Hz included).
+- Render resolution drops only when frames keep running long, and stays at 1x or above unless the game falls under 30 fps.
+- **G** turns off the post effects if you want a few more frames.
+
+## Project files
+
+```
+index.html       game picker (#delivery / #chase)
+delivery.html    Delivery
+chase.html       Serpent Chase
+docs/images/     screenshots and diagrams used in this README
+```
