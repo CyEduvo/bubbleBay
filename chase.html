@@ -33,7 +33,7 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700;colo
 #lvl{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.9);background:var(--blood);color:#fff;font-weight:700;font-size:clamp(18px,3vw,26px);padding:10px 24px;border-radius:999px;box-shadow:0 6px 0 #6a1020,0 10px 30px #000a;opacity:0;transition:.3s;pointer-events:none;text-align:center;white-space:nowrap}
 #lvl.on{opacity:1;transform:translate(-50%,-50%) scale(1)}#lvl small{display:block;font-size:.6em;font-weight:600;opacity:.9}
 #warn .j{background:#ffd76e;color:#4a2a00}#warn .d{background:var(--blood);color:#fff}
-.start,.pause{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle,#03101488,#030f13e6);text-align:center;padding:20px}
+.start,.pause{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle,#03101488,#030f13e6);text-align:center;padding:20px}
 .start[hidden],.pause[hidden]{display:none}
 .logo{font-size:clamp(44px,9vw,92px);font-weight:700;line-height:1;color:var(--sand);text-shadow:0 5px 0 #7a2034,0 12px 40px #000;animation:bob 3s ease-in-out infinite}
 .tag{font-size:clamp(16px,2.2vw,20px);margin:14px auto 20px;max-width:32ch;text-shadow:0 2px 6px #000a}
@@ -70,12 +70,20 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
 .pop.p{color:#c8f6ff}.pop.c{color:#fff1a0}.pop.h{color:#ff9aa8}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-220%) scale(1)}}
 .card{max-width:560px;width:100%}
+/* game over: solid panel over a blurred, darkened scene so every number reads clearly */
+#over{background:radial-gradient(circle,#030f13d9,#030f13f7);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+#over .card{background:#071a20f2;border:1px solid #ffffff26;border-radius:26px;padding:22px clamp(14px,3vw,28px) 26px;box-shadow:0 24px 60px #000c,0 0 0 1px #c2324f55}
 .tips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:-6px 0 22px;font-size:14px;opacity:.92}
 .tips span{display:inline-flex;align-items:center}.tips i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}.tj{background:#ffd76e}.td{background:var(--blood)}
 .sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 8px}
-.sgrid div{background:#ffffff0f;border:1px solid #ffffff1c;border-radius:14px;padding:10px 6px}.sgrid b{display:block;font-size:28px;line-height:1.1;color:var(--sand);font-variant-numeric:tabular-nums}.sgrid span{font-size:13px;opacity:.75}
+.sgrid div{background:#0d2c36;border:1px solid #ffffff2e;border-radius:16px;padding:12px 6px 10px}.sgrid b{display:block;font-size:clamp(28px,4.5vw,38px);line-height:1.1;color:#fff4d2;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #000a}.sgrid span{display:block;margin-top:2px;font-size:14px;font-weight:600;color:#bfe3ea}
+#overT{font-size:17px;font-weight:600;color:var(--sand);opacity:1;margin:14px 0 18px}
 .nb{display:inline-block;background:var(--eye);color:#1a2a00;font-weight:700;padding:4px 14px;border-radius:999px;margin-top:12px;box-shadow:0 0 20px #d9ff6a66}.nb[hidden]{display:none}
 @media(max-width:600px){.hud{min-width:0;padding:8px 10px}.meter .bar{width:100px}.dist b{font-size:26px}.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* full screen: real browser full screen where allowed, otherwise the frame fills the whole window */
+.frame.imm{position:fixed;inset:0;z-index:50;height:auto;min-height:0;border-radius:0;border:0;box-shadow:none}
+.frame:fullscreen{height:100%;border-radius:0;border:0}
+#fsBtn{right:116px;display:grid;place-items:center}#fsBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 </style>
 </head>
 <body>
@@ -99,6 +107,7 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
     <div class="g"><button data-k="boost" aria-label="Bubble boost">⚡</button><button data-k="jump" aria-label="Jump">⤒</button></div>
   </div>
   <button class="ic" id="muteBtn" aria-label="Mute sound" hidden>♪</button>
+  <button class="ic" id="fsBtn" aria-label="Full screen"><svg viewBox="0 0 24 24"><path id="fsIc" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="ic" id="pauseBtn" aria-label="Pause" hidden>❚❚</button>
   <div class="pause" id="pause" hidden><div><div class="logo" style="font-size:clamp(36px,6vw,60px);animation:none">Paused</div><p class="tag">It's waiting for you too.</p><button class="btn" id="resume">Keep driving</button></div></div>
   <div class="start" id="over" hidden><div class="card"><div class="logo" style="font-size:clamp(36px,7vw,72px)">It got you</div><div class="nb" id="newBest" hidden>New best run!</div>
@@ -108,7 +117,7 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
 </div>
 <div class="legend">
   <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd> steer</span><span><kbd>Shift</kbd> bubble boost</span><span><kbd>Space</kbd> jump</span>
-  <span><kbd>P</kbd> pause</span><span><kbd>M</kbd> sound on or off</span><span><kbd>G</kbd> water effects on or off</span><span><kbd>Enter</kbd> run again</span>
+  <span><kbd>F</kbd> full screen</span><span><kbd>P</kbd> pause</span><span><kbd>M</kbd> sound on or off</span><span><kbd>G</kbd> water effects on or off</span><span><kbd>Enter</kbd> run again</span>
 </div>
 <p class="note">You drive toward the camera, so trouble comes from the bottom of the screen. Yellow warnings mean jump, red ones mean steer around. Hitting anything slows you down and lets it close in. The road starts almost empty and gets busier every 500 m. Let it get too close and its jaws start snapping at you. Pearls refill your boost, and close calls and clean jumps top it up too.</p>
 </div>
@@ -498,7 +507,17 @@ function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assi
   el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
-document.getElementById('play').addEventListener('click',begin);
+// ---- Full screen ----
+const fsBtn=document.getElementById('fsBtn'),fsIc=document.getElementById('fsIc');let realFS=false;
+const inFS=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function setFS(on){frame.classList.toggle('imm',on);document.documentElement.style.overflow=on?'hidden':'';
+  try{if(on&&!inFS()){const rq=frame.requestFullscreen||frame.webkitRequestFullscreen;const p=rq&&rq.call(frame);if(p&&p.catch)p.catch(()=>{})}
+    else if(!on&&inFS()){const ex=document.exitFullscreen||document.webkitExitFullscreen;const p=ex&&ex.call(document);if(p&&p.catch)p.catch(()=>{})}}catch(e){}
+  fsBtn.setAttribute('aria-label',on?'Exit full screen':'Full screen');fsIc.setAttribute('d',on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');cv.focus()}
+fsBtn.addEventListener('click',()=>setFS(!frame.classList.contains('imm')));
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{if(inFS())realFS=true;else if(realFS){realFS=false;if(frame.classList.contains('imm'))setFS(false)}});
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat)setFS(!frame.classList.contains('imm'))});
+document.getElementById('play').addEventListener('click',()=>{setFS(true);begin()});
 document.getElementById('again').addEventListener('click',begin);
 document.getElementById('resume').addEventListener('click',()=>setPause(false));
 pauseBtn.addEventListener('click',()=>setPause(true));

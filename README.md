@@ -15,6 +15,6 @@ Open `index.html` to pick a game. No build step: each game is one HTML file that
 | Steer | A/D or ←/→ | A/D or ←/→ |
 | Boost | Shift | Shift |
 | Jump | Space | Space |
-| Other | N skip job, R reset, P pause, M mute, G effects | P pause, M mute, G effects, Enter retry |
+| Other | N skip job, R reset, F full screen, P pause, M mute, G effects | F full screen, P pause, M mute, G effects, Enter retry |
 
 In Serpent Chase the road starts almost empty and gets busier every 500 m: rows of obstacles come closer together, more lanes get blocked, and fewer obstacles can be jumped.
