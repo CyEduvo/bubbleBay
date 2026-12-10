@@ -81,7 +81,7 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
   <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd> steer</span><span><kbd>Shift</kbd> bubble boost</span><span><kbd>Space</kbd> jump</span>
   <span><kbd>P</kbd> pause</span><span><kbd>M</kbd> sound on or off</span><span><kbd>G</kbd> water effects on or off</span><span><kbd>Enter</kbd> run again</span>
 </div>
-<p class="note">You drive toward the camera, so trouble comes from the bottom of the screen. Yellow warnings mean jump, red ones mean steer around. Hitting anything slows you down and lets it close in. The road starts almost empty and gets busier every 500 m. Pearls refill your boost.</p>
+<p class="note">You drive toward the camera, so trouble comes from the bottom of the screen. Yellow warnings mean jump, red ones mean steer around. Hitting anything slows you down and lets it close in. The road starts almost empty and gets busier every 500 m. Let it get too close and its jaws start snapping at you. Pearls refill your boost.</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -377,7 +377,13 @@ const sfx={
       o.frequency.setValueAtTime(f0*.8,t0);o.frequency.exponentialRampToValueAtTime(f0,t0+.35);o.frequency.exponentialRampToValueAtTime(f1,t0+D);
       lp.type='lowpass';lp.frequency.value=700;g.gain.value=v;o.connect(lp);lp.connect(g);g.connect(trem);o.start(t0);o.stop(t0+D)}
     tone(980,1.6,'sine',.05,.2,520);tone(1210,1.3,'triangle',.03,.3,640)},
-  chomp:()=>{tone(240,.25,'square',.45,0,40);tone(90,.8,'sawtooth',.4,.12,28);tone(60,1.2,'sine',.5,.15,30)}};
+  chomp:()=>{tone(240,.25,'square',.5,0,40);tone(90,.8,'sawtooth',.45,.05,28);tone(60,1.2,'sine',.6,.08,30);
+    if(!ac)return;const t0=ac.currentTime,src=ac.createBufferSource();src.buffer=noise();const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1800;bp.Q.value=.8;
+    const g=ac.createGain();g.gain.setValueAtTime(.9,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.35);src.connect(bp);bp.connect(g);g.connect(sfxG);src.start(t0);src.stop(t0+.4);
+    for(let i=0;i<5;i++)tone(900+Math.random()*1600,.06,'square',.08,.04+i*.05,300)},
+  snap:()=>{tone(320,.09,'square',.3,0,90);tone(2200,.03,'square',.1,.01);tone(1700,.03,'square',.08,.04)},
+  gulp:()=>{tone(190,.35,'sine',.55,0,60);tone(130,.45,'sine',.45,.28,42);tone(80,.6,'sine',.4,.6,35)},
+  burp:()=>{tone(72,1,'sawtooth',.3,0,44);tone(54,1,'square',.12,.02,36);for(let i=0;i<6;i++)tone(400+Math.random()*600,.1,'sine',.12,.2+i*.1,1300)}};
 const mf=n=>440*2**((n-69)/12),BASS=[45,45,48,45,44,45,40,41];
 let mNext=0,mStep=0;
 function startMusic(){mNext=ac.currentTime+.15;setInterval(()=>{if(ac.state!=='running')return;if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
@@ -390,6 +396,7 @@ function beat(w,i){if(state==='over')return;const n=BASS[i%8];
 
 // ---- State and input ----
 const st={x:0,y:0,z:0,v:0,vx:0,vy:0,boost:1};
+let snapA=0,snapCD=1,flash=0,kick=0,chomped=false,gulped=false,burped=false;const C=new T.Vector3(),H0=new T.Vector3(),camFrom=new T.Vector3(),lookFrom=new T.Vector3(),camLook=new T.Vector3();let R0=0;
 let roarT=0,nextGrowl=3,state='title',paused=false,el=0,gap=34,danger=0,stun=0,shake=0,pearlsN=0,sx=0,lunge=0,overT=0,jumpReq=false,nextRoar=3;
 let best=+(lsGet('bubblebay-run-best')||0);
 const keys={};
@@ -401,7 +408,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM')setMute(!muted);
   if(e.code==='KeyG'){fx=!fx;lsSet('bubblebay-fx',fx?'1':'0')}
   if((e.code==='KeyP'||e.code==='Escape')&&state==='run')setPause(!paused);
-  if(e.code==='Enter'&&state==='over'&&overT>1)begin()});
+  if(e.code==='Enter'&&state==='over'&&overT>3.4)begin()});
 addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 for(const b of document.querySelectorAll('.touch button')){const k=b.dataset.k;
@@ -412,7 +419,7 @@ document.getElementById('bestT').textContent=best?'Best run: '+best+' m':'';
 function clearWorld(){while(chunks.length)dropChunk(chunks.pop());for(const o of obs){scene.remove(o.g);o.g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()})}obs.length=0;
   for(const p of pearls)scene.remove(p.m);pearls.length=0}
 function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assign(st,{x:0,y:0,z:0,v:20,vx:0,vy:0,boost:1});
-  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;
+  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;clearDebris();for(const b of body)b.g.scale.setScalar(1);
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
 document.getElementById('play').addEventListener('click',begin);
@@ -420,7 +427,8 @@ document.getElementById('again').addEventListener('click',begin);
 document.getElementById('resume').addEventListener('click',()=>setPause(false));
 pauseBtn.addEventListener('click',()=>setPause(true));
 muteBtn.addEventListener('click',()=>{setMute(!muted);cv.focus()});
-function caught(){state='over';if(engG)engG.gain.setTargetAtTime(0,ac.currentTime,.2);overT=0;lunge=0;sfx.chomp();shake=1.2;const d=Math.floor(st.z);
+function caught(){state='over';if(engG)engG.gain.setTargetAtTime(0,ac.currentTime,.2);overT=0;lunge=0;chomped=gulped=burped=false;roarT=0;ring.visible=false;
+  H0.copy(head.position);R0=head.rotation.x;C.set(st.x,0,st.z);camFrom.copy(cam.position);lookFrom.set(st.x*.6,4,st.z-20);sfx.roar();shake=.6;const d=Math.floor(st.z);
   if(d>best){best=d;lsSet('bubblebay-run-best',best)}
   document.getElementById('overT').textContent=`You made it ${d} m and grabbed ${pearlsN} pearl${pearlsN===1?'':'s'}. Best run: ${best} m.`;
   document.getElementById('bs').textContent=best}
@@ -428,10 +436,10 @@ function caught(){state='over';if(engG)engG.gain.setTargetAtTime(0,ac.currentTim
 // ---- Post-processing: underwater wobble, grading, and a red pulse when the serpent is close ----
 const RT=renderer.capabilities.isWebGL2&&T.WebGLMultisampleRenderTarget?T.WebGLMultisampleRenderTarget:T.WebGLRenderTarget;
 const rt=new RT(4,4,{format:T.RGBAFormat});
-const postU={tDiff:{value:rt.texture},uTime:U.uTime,uBoost:U.uBoost,uDanger:{value:0},uRes:{value:new T.Vector2(1,1)}};
+const postU={tDiff:{value:rt.texture},uTime:U.uTime,uBoost:U.uBoost,uDanger:{value:0},uFlash:{value:0},uRes:{value:new T.Vector2(1,1)}};
 const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:postU,depthTest:false,depthWrite:false,
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`uniform sampler2D tDiff;uniform float uTime,uBoost,uDanger;uniform vec2 uRes;varying vec2 vUv;
+  fragmentShader:`uniform sampler2D tDiff;uniform float uTime,uBoost,uDanger,uFlash;uniform vec2 uRes;varying vec2 vUv;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     vec3 grab(vec2 uv,float ca){vec2 d=(uv-.5)*ca;return vec3(texture2D(tDiff,uv+d).r,texture2D(tDiff,uv).g,texture2D(tDiff,uv-d).b);}
     void main(){vec2 uv=vUv;
@@ -446,6 +454,7 @@ const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
       col*=1.-smoothstep(.4,.95,r)*.65;
       float pulse=.55+.45*sin(uTime*(5.+uDanger*5.));
       col=mix(col,vec3(.55,0.,.06),smoothstep(.3,.85,r)*uDanger*pulse*.75);
+      col=mix(col,vec3(1.,.88,.82),uFlash*.75);
       col+=(h(vUv*uRes+fract(uTime))-.5)*.03;
       gl_FragColor=vec4(col,1.);}`}));
 const postScene=new T.Scene();postScene.add(post);const postCam=new T.Camera();
@@ -471,6 +480,15 @@ const ring=new T.Mesh(new T.TorusGeometry(1,.12,6,40),ringM);ring.visible=false;
 function roar(){if(roarT>0)return;roarT=RD;nextRoar=12+Math.random()*8-danger*4;sfx.roar();
   ring.visible=true;ring.position.copy(head.position).add(new T.Vector3(0,-1,8));ring.lookAt(cam.position);ring.scale.setScalar(1)}
 const eyeBase=[eyeM.emissiveIntensity,eyeRM.emissiveIntensity];
+
+// ---- What's left of the Clamcar ----
+const debris=[],debG=[new T.TetrahedronGeometry(.6),new T.TetrahedronGeometry(.4),new T.BoxGeometry(.5,.3,.7)],debM=[mat(COL.pink),mat(0xffd3d9),mat(COL.butter),mat(COL.dark),mat(0xffffff,{roughness:.15})];
+function spawnDebris(){for(let i=0;i<22;i++){const m=new T.Mesh(debG[i%3],debM[i%5]);m.position.set(C.x+(Math.random()-.5)*2,1.5,C.z+(Math.random()-.5)*2);
+  m.userData={v:new T.Vector3((Math.random()-.5)*14,6+Math.random()*10,4+Math.random()*12),w:new T.Vector3(Math.random()*8,Math.random()*8,Math.random()*8)};m.castShadow=true;scene.add(m);debris.push(m)}}
+function clearDebris(){for(const m of debris)scene.remove(m);debris.length=0}
+function stepDebris(dt){for(const m of debris){const u=m.userData;u.v.y-=12*dt;u.v.multiplyScalar(1-dt*.6);m.position.addScaledVector(u.v,dt);
+  if(m.position.y<.3){m.position.y=.3;u.v.y*=-.35;u.v.x*=.7;u.v.z*=.7;u.w.multiplyScalar(.7)}m.rotation.x+=u.w.x*dt;m.rotation.y+=u.w.y*dt;m.rotation.z+=u.w.z*dt}}
+const ease=k=>k<=0?0:k>=1?1:k*k*(3-2*k),lerp=(a,b,k)=>a+(b-a)*k,V3=(x,y,z)=>new T.Vector3(x,y,z);
 
 // ---- Loop ----
 const distEl=document.getElementById('dist'),bstEl=document.getElementById('bst'),dngEl=document.getElementById('dng'),plEl=document.getElementById('pl');
@@ -514,25 +532,42 @@ function step(dt){
 function animate(dt){
   // car
   car.position.set(st.x,st.y+(st.y>0?0:Math.sin(t*9)*.06)+.1,st.z);
-  car.rotation.y=Math.atan2(st.vx,Math.max(8,st.v))*.9;car.rotation.x=Math.max(-.35,Math.min(.35,-st.vy*.018));car.rotation.z=-st.vx*.012;
+  if(state==='over')car.rotation.y=lerp(car.rotation.y,(st.vx>=0?1:-1)*1.1,Math.min(1,dt*4));else car.rotation.y=Math.atan2(st.vx,Math.max(8,st.v))*.9;car.rotation.x=Math.max(-.35,Math.min(.35,-st.vy*.018));car.rotation.z=-st.vx*.012;
   top.rotation.x=-.22-Math.sin(t*6)*.06-(wasBoost?.15:0);
   prop.rotation.z+=dt*(6+st.v*1.2);for(const w of wheels)w.rotation.x+=st.v*dt/.75;
-  // serpent: hangs behind at the gap, sways, and lunges when it catches you
-  const hz=state==='over'?st.z-6.5+Math.min(1,lunge)*5:st.z-gap;sx+=(st.x*.8-sx)*Math.min(1,dt*1.3);
+  // serpent: hangs behind at the gap, snaps when close, and plays out the catch when it reaches you
   roarT=Math.max(0,roarT-dt);const env=roarT>0?Math.min(1,(RD-roarT)/.35)*Math.min(1,roarT/.7):0;
-  const hy=(state==='over'?Math.max(4,9-lunge*6):9.5+Math.sin(t*1.1)*1.4-danger*2.8)+env*4;
-  head.position.set(sx+Math.sin(t*.7)*1.8,hy,hz);
-  head.rotation.set(-.12-env*.55+Math.sin(t*40)*env*.03+danger*.18+Math.sin(t*1.3)*.05+(state==='over'?.3:0),Math.sin(t*.7)*.14+(st.x-sx)*.025,Math.sin(t*.9)*.08);
-  const open=state==='over'?(lunge<.6?1.1:Math.max(0,1.1-(lunge-.6)*6)):.28+(.5+.5*Math.sin(t*2.4))*.35+danger*.4;
-  jaw.rotation.x=Math.max(open,env*1.3);maw.intensity=1.8+danger*2+Math.sin(t*7)*.4+env*7;
+  snapA=Math.max(0,snapA-dt*3.2);
+  if(state==='run'&&danger>.5){snapCD-=dt;if(snapCD<0){snapA=1;snapCD=1.7-danger*.9+Math.random()*.4;sfx.snap();shake=Math.max(shake,.35)}}
+  let hx,hy,hz,rx,ry,rz,open,reach=danger*.9;
+  if(state==='over'){const p=overT;
+    if(!chomped){C.x=st.x;C.z=st.z}
+    const rear=V3(C.x,16,C.z-16),strike=V3(C.x,4.2,C.z-7.6),up=V3(C.x+2,14,C.z-15),pos=new T.Vector3();ry=0;rz=0;
+    if(p<.55){const k=ease(p/.55);pos.lerpVectors(H0,rear,k);rx=lerp(R0,-.8,k);open=lerp(.6,1.55,k);reach=lerp(danger*.9,1.3,k)}
+    else if(p<.85){const k=ease((p-.55)/.3);pos.lerpVectors(rear,strike,k);rx=lerp(-.8,.45,k);open=1.55;reach=1.3}
+    else if(p<1){const k=ease((p-.85)/.15);pos.copy(strike).y-=.7*k;rx=.45+.12*k;open=lerp(1.55,-.06,k);reach=lerp(1.3,-.9,k)}
+    else if(p<2.5){const k=ease((p-1)/.9),th=Math.max(0,1-(p-1)/1.5);pos.lerpVectors(strike,up,k);rx=lerp(.57,-.3,k);ry=Math.sin(p*16)*.5*th;rz=Math.sin(p*12)*.25*th;open=-.06+Math.max(0,Math.sin((p-1)*9))*.08*th;reach=-.9}
+    else{const k=ease((p-2.5)/.8);pos.copy(up);pos.y+=Math.sin(t*1.5)*.5;rx=lerp(-.3,.05,k);open=lerp(-.06,.32,k);reach=lerp(-.9,.2,k)}
+    hx=pos.x;hy=pos.y;hz=pos.z;sx=hx;
+    if(p>=.85&&!chomped){chomped=true;car.visible=false;spawnDebris();sfx.chomp();shake=1.7;flash=1;kick=1;for(let i=0;i<30;i++)bubble(C.x,1.5,C.z,true)}
+    if(p>=1.35&&!gulped){gulped=true;sfx.gulp()}
+    if(p>=2.6&&!burped){burped=true;sfx.burp();for(let i=0;i<24;i++)bubble(hx+(Math.random()-.5)*4,hy-1,hz+9,true)}
+  }else{
+    sx+=(st.x*.8-sx)*Math.min(1,dt*(1.3+danger*1.5));
+    hz=st.z-gap+snapA*3.2;hy=9.5+Math.sin(t*1.1)*1.4*(1-danger*.6)-danger*3.6+env*4;hx=sx+Math.sin(t*.7)*1.8*(1-danger*.6);
+    rx=-.12-env*.55+Math.sin(t*40)*env*.03+danger*.3+Math.sin(t*1.3)*.05+snapA*.15;ry=Math.sin(t*.7)*.14*(1-danger*.5)+(st.x-sx)*.03;rz=Math.sin(t*.9)*.08;
+    open=Math.max(.28+(.5+.5*Math.sin(t*2.4))*.35+danger*.5,env*1.3)*(1-snapA*.95)}
+  head.position.set(hx,hy,hz);head.rotation.set(rx,ry,rz);
+  jaw.rotation.x=open;maw.intensity=1.8+danger*2+Math.sin(t*7)*.4+env*7+(state==='over'&&!chomped?5:0);
   eyeM.emissiveIntensity=eyeBase[0]*(1+env*1.8);eyeRM.emissiveIntensity=eyeBase[1]*(1+env*1.8);
   if(env>.2){shake=Math.max(shake,.9*env);if(Math.random()<dt*30)bubble(head.position.x+(Math.random()-.5)*5,hy-2,head.position.z+9+Math.random()*4,true)}
   if(ring.visible){const k=1-roarT/RD;ring.scale.setScalar(1+k*34);ringM.opacity=Math.max(0,.75*(1-k*1.6));ring.position.z+=dt*6;if(ringM.opacity<=0)ring.visible=false}
   for(const ey of eyes){const bl=Math.sin(t*.9+ey.ph)>.985?.1:1;ey.e.scale.y=bl;ey.e.rotation.z=Math.sin(t*1.7+ey.ph)*.2}
-  for(const tn of tents)tn.sg.forEach((s,i)=>{s.rotation.x=Math.sin(t*(2.2+env*6)+tn.ph+i*.7)*(.35+env*.3)-.15-env*.5;s.rotation.z=Math.cos(t*1.7+tn.ph+i*.5)*.3});
+  for(const tn of tents)tn.sg.forEach((s,i)=>{s.rotation.x=Math.sin(t*(2.2+env*6+danger*3)+tn.ph+i*.7)*(.35+env*.3)-.15-env*.5-reach*(i?.35:.6);s.rotation.z=Math.cos(t*1.7+tn.ph+i*.5)*.3});
   for(let i=0;i<body.length;i++){const b=body[i],k=Math.min(1,i/5),wave=Math.sin(t*2.1-i*.42);
     b.g.position.set(head.position.x*(1-k*.6)+Math.sin(t*1.4-i*.3)*(2+i*.28)*k+st.x*k*.4,(hy-4.5)*(1-k)+(6+wave*8.5+Math.sin(i*.25)*3)*k,hz-6-i*3.4);
-    b.g.rotation.set(wave*.3,Math.sin(t-i*.2)*.3,0)}
+    b.g.rotation.set(wave*.3,Math.sin(t-i*.2)*.3,0);
+    const bp=state==='over'&&overT>1.15?(overT-1.15)*11:-99;b.g.scale.setScalar(1+.75*Math.exp(-((i-bp)**2)/2.5))}
   if(Math.random()<dt*4)bubble(head.position.x+(Math.random()-.5)*6,hy-2,hz+8,true);
   // world life
   for(const k of kelp)k.segs.forEach((s,i)=>{s.rotation.z=Math.sin(t*1.2+k.ph+i*.6)*.12;s.rotation.x=Math.cos(t*.9+k.ph+i*.5)*.08});
@@ -541,16 +576,21 @@ function animate(dt){
   shaftG.position.set(0,0,st.z-40);
   // camera: out in front of the car, looking back past it at the thing chasing it
   shake=Math.max(0,shake-dt*1.4);const sh=Math.max(shake,danger*.18);
-  cam.position.set(st.x*.45+(Math.random()-.5)*sh,9.5+st.y*.3+(Math.random()-.5)*sh,st.z+20);
-  cam.lookAt(st.x*.6,4+st.y*.4,st.z-20);
+  if(state==='over'){const k=ease(overT/.7),lk=ease(overT/.45);
+    cam.position.lerpVectors(camFrom,V3(C.x+8,6,C.z+19),k);cam.position.x+=(Math.random()-.5)*sh;cam.position.y+=(Math.random()-.5)*sh;
+    camLook.lerpVectors(lookFrom,V3(head.position.x,head.position.y-1.5,head.position.z+4),lk);cam.lookAt(camLook)}
+  else{cam.position.set(st.x*.45+(Math.random()-.5)*sh,9.5+st.y*.3+(Math.random()-.5)*sh,st.z+20);
+    cam.lookAt(st.x*.6,4+st.y*.4,st.z-20)}
+  stepDebris(dt);flash=Math.max(0,flash-dt*2.2);kick=Math.max(0,kick-dt*1.5);postU.uFlash.value=flash;
   sun.position.set(st.x+30,80,st.z-10);sun.target.position.set(st.x,0,st.z-25);
-  U.uTime.value=t;U.uBoost.value+=((wasBoost&&state==='run'&&!paused?1:0)-U.uBoost.value)*Math.min(1,dt*5);
+  U.uTime.value=t;U.uBoost.value+=((wasBoost&&state==='run'&&!paused?1:0)-U.uBoost.value)*Math.min(1,dt*5);U.uBoost.value=Math.max(U.uBoost.value,kick);
   postU.uDanger.value+=((state==='over'?1:Math.min(1,danger+env*.6))-postU.uDanger.value)*Math.min(1,dt*3);
 }
-function frameLoop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+function frameLoop(now){const rdt=Math.min(.05,(now-last)/1000);last=now;
+  const dt=state==='over'&&overT>.45&&overT<1.1?rdt*.33:rdt;
   if(!paused){t+=dt;
     if(state==='run')step(dt);
-    else if(state==='over'){overT+=dt;lunge+=dt*1.6;st.v*=.95;st.z+=st.v*dt;if(overT>1.1&&overEl.hidden){overEl.hidden=false;pauseBtn.hidden=true}}
+    else if(state==='over'){overT+=dt;st.v-=st.v*Math.min(1,dt*5);st.z+=st.v*dt;if(overT>3.4&&overEl.hidden){overEl.hidden=false;pauseBtn.hidden=true}}
     else{st.v=0;danger=.25}
     world();animate(dt);drawWarn()}
   if(fx){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}
