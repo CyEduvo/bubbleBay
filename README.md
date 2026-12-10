@@ -29,3 +29,9 @@ Glowing orbs appear on the road every 200 to 380 m, with a ★ warning chip at t
 | Boost Tank (gold) | Fills the boost meter, and boosting costs nothing for 5 s |
 | Pearl Magnet (pink) | Pulls nearby pearls to the car for 10 s |
 | Ink Blast (violet) | Squirts ink in the serpent's face and pushes it back 13 m |
+
+### Hydra ambush (Serpent Chase)
+
+When the serpent roars (at most once every few seconds after an ambush ends), the camera swings around behind the Clamcar so you look down the road ahead. A small brood serpent and a hydra rise beside the road and spit hydro jets. A red target mark shows where each jet will land: steer off it or jump. A hit slows you down like an obstacle does, and the Bubble Shield blocks it. After about 14 s they sink back into the sand and the camera swings back to the normal chase view. While the view is reversed, steering keys still follow the screen (left goes left).
+
+To turn the ambush off, set `HYDRA_AMBUSH` to `false` in `chase.html`.
