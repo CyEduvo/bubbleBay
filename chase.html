@@ -138,8 +138,8 @@ if(!window.THREE){document.getElementById('start').firstElementChild.textContent
 else{
 const T=THREE;
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 const WATER=0x0d3540;
 const scene=new T.Scene();
 scene.background=new T.Color(WATER);
@@ -171,7 +171,7 @@ function causticPatch(sh){sh.uniforms.uTime=U.uTime;
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader=CAUSTIC+sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
     vec2 cp=mod(vWP.xz*.16+vec2(vWP.y*.04),6.28318)-250.;
-    float ca=caustic(cp,uTime*.55)+.6*caustic(cp*1.37+1.7,uTime*.4+3.);
+    float ca=caustic(cp,uTime*.55)*1.45;
     float up=clamp(vWN.y,0.,1.)*.85+.15;float depthFade=clamp(1.-vWP.y/60.,.3,1.);
     outgoingLight+=vec3(.55,.95,1.)*min(ca,1.6)*.45*up*depthFade*diffuseColor.rgb*1.6;
     gl_FragColor = vec4( outgoingLight, diffuseColor.a );`)}
@@ -305,7 +305,7 @@ function makeChunk(ci){const z0=ci*CH,g=new T.Group(),sg=new T.Group();g.userDat
     for(let i=0;i<Bm.coral;i++){const cg=pick(coralP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;cg.scale.setScalar(Bm.cs*(.7+rnd()*.7));sg.add(cg)}
     for(let i=0;i<Bm.crys;i++){const cg=pick(crysP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;cg.scale.setScalar(.8+rnd()*1.4);sg.add(cg)}
     if(rnd()<Bm.ribs){const side=rnd()<.5?-1:1,rc=ribB.clone();rc.position.set(side*(HALFR+14+rnd()*20),0,z0+rnd()*CH);sg.add(rc)}}
-  g.add(bake(sg));scene.add(g);chunks.push(g)}
+  const bk=bake(sg);for(const m of bk.children)if(m.material===dashM||m.material===curbM||kelpMs.includes(m.material))m.castShadow=false;g.add(bk);scene.add(g);chunks.push(g)}
 // Inside a sea cave: an arch of rock plates with gaps in the roof where sunbeams fall through
 function caveChunk(g,sg,z0,k){const S=k*CAVE;
   for(let s=0;s<10;s++){const zs=z0+2.5+s*5,hole=(s===2||s===7)&&hsh(s,z0,9)<.85;
@@ -635,10 +635,11 @@ const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     vec3 grab(vec2 uv,float ca){vec2 d=(uv-.5)*ca;return vec3(texture2D(tDiff,uv+d).r,texture2D(tDiff,uv).g,texture2D(tDiff,uv-d).b);}
     void main(){vec2 uv=vUv;
-      vec2 wob=vec2(sin(uv.y*18.+uTime*1.7)+sin(uv.y*7.-uTime*1.1),cos(uv.x*15.+uTime*1.4)+cos(uv.x*5.+uTime*.8))*(.0011+.0025*uBoost+.0018*uDanger);
+      vec2 wob=vec2(sin(uv.y*18.+uTime*1.7)+sin(uv.y*7.-uTime*1.1),cos(uv.x*15.+uTime*1.4)+cos(uv.x*5.+uTime*.8))*(.0025*uBoost+.0018*uDanger);
       uv+=wob;vec2 c=uv-.5;float r=length(c);
-      float ca=.004+.012*uBoost*r+.01*uDanger*r;
-      vec3 col=grab(uv,ca);
+      float ca=.012*uBoost*r+.01*uDanger*r;
+      vec3 col=ca>.0005?grab(uv,ca):texture2D(tDiff,uv).rgb;
+      {vec2 px=1./uRes;vec3 nb=texture2D(tDiff,uv+vec2(px.x,0.)).rgb+texture2D(tDiff,uv-vec2(px.x,0.)).rgb+texture2D(tDiff,uv+vec2(0.,px.y)).rgb+texture2D(tDiff,uv-vec2(0.,px.y)).rgb;col+=(col-nb*.25)*.35;}
       if(uBoost>.01){vec3 acc=col;for(int i=1;i<8;i++){float s=1.-float(i)*.012*uBoost;acc+=grab(.5+c*s,ca);}col=mix(col,acc/8.,smoothstep(.15,.6,r));}
       float g=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(g),.18);
       col=mix(col,col*vec3(.84,1.02,1.06)+vec3(0.,.01,.02),.6);
@@ -647,7 +648,7 @@ const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
       float pulse=.55+.45*sin(uTime*(5.+uDanger*5.));
       col=mix(col,vec3(.55,0.,.06),smoothstep(.3,.85,r)*uDanger*pulse*.75);
       col=mix(col,vec3(1.,.88,.82),uFlash*.75);
-      col+=(h(vUv*uRes+fract(uTime))-.5)*.03;
+      col+=(h(vUv*uRes+fract(uTime))-.5)*.012;
       gl_FragColor=vec4(col,1.);}`}));
 const postScene=new T.Scene();postScene.add(post);const postCam=new T.Camera();
 let fx=lsGet('bubblebay-fx')!=='0';
@@ -867,6 +868,7 @@ function world(){const ci=Math.floor(st.z/CH);let nb=chunks.length<5?99:1;
   for(let i=obs.length-1;i>=0;i--)if(obs[i].z<st.z-150){scene.remove(obs[i].g);obs[i].g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()});obs.splice(i,1)}
   for(let i=pearls.length-1;i>=0;i--)if(pearls[i].z<st.z-150||!pearls[i].alive){scene.remove(pearls[i].m);pearls.splice(i,1)}
   for(let i=pows.length-1;i>=0;i--)if(pows[i].z<st.z-150||!pows[i].alive){scene.remove(pows[i].g);pows.splice(i,1)}}
+const hudT=(e,v)=>{if(e._v!==v){e._v=v;e.textContent=v}},hudW=(e,v)=>{v=Math.round(v*2)/2;if(e._w!==v){e._w=v;e.style.width=v+'%'}};
 function step(dt){
   el+=dt;const B=Math.min(38,20+el*.25);
   const boosting=keys.boost&&st.boost>.02;
@@ -876,7 +878,7 @@ function step(dt){
   stun=Math.max(0,stun-dt);
   const target=B*(stun>0?.45:1)+(boosting?11:0);st.v+=(target-st.v)*Math.min(1,dt*2.5);
   const steer=((keys.right?1:0)-(keys.left?1:0))*(fw>.5?-1:1);
-  st.vx+=(steer*17-st.vx)*(1-Math.exp(-dt*7));st.x+=st.vx*dt;
+  st.vx+=(steer*17-st.vx)*(1-Math.exp(-dt*(steer?9:11)));st.x+=st.vx*dt;
   if(Math.abs(st.x)>HALFR-1.5){st.x=Math.sign(st.x)*(HALFR-1.5);st.vx*=-.2}
   st.z+=st.v*dt;
   if((jumpReq||keys.jump)&&st.y<=0){st.vy=17;sfx.jump();sus.vsq+=5;sus.vp-=2;for(let i=0;i<10;i++)bubble(st.x,.3,st.z,true)}
@@ -903,7 +905,7 @@ function step(dt){
   stepAmbush(dt);if(!hyd.on&&hyd.pend<0&&!awayOn){nextRoar-=dt;if(nextRoar<0)roar()}
   bubT+=dt;const rate=boosting?.015:.07;
   while(bubT>rate){bubT-=rate;bubble(st.x+(Math.random()-.5)*.6,st.y+1.4,st.z-3.6,boosting)}
-  distEl.textContent=Math.floor(st.z);lvChip.textContent='Level '+(lvlOf(st.z)+1);progEl.style.width=((st.z%STEP)/STEP*100)+'%';dngm.classList.toggle('hot',danger>.55);bstm.classList.toggle('on',boosting);bstEl.style.width=(st.boost*100)+'%';dngEl.style.width=(Math.max(.04,1-(gap-6.5)/35.5)*100)+'%';plEl.textContent=pearlsN;
+  hudT(distEl,Math.floor(st.z));hudT(lvChip,'Level '+(lvlOf(st.z)+1));hudW(progEl,(st.z%STEP)/STEP*100);dngm.classList.toggle('hot',danger>.55);bstm.classList.toggle('on',boosting);hudW(bstEl,st.boost*100);hudW(dngEl,Math.max(.04,1-(gap-6.5)/35.5)*100);hudT(plEl,pearlsN);
 }
 function animate(dt){
   // car
@@ -997,10 +999,13 @@ function animate(dt){
 }
 // Frame pacing: no frame cap (runs at the display's rate, 120 Hz included), lightly smoothed timestep, and render resolution that
 // drops when frames run long and climbs back when there is headroom
-let dtS=1/60,ftA=16.7,ftB=16.7,qT=0,pr=Math.min(devicePixelRatio,1.25);const prMax=Math.min(devicePixelRatio,1.5);
-function quality(raw){const ms=raw*1000;if(ms>0&&ms<100){ftA+=(ms-ftA)*.05;ftB=Math.min(ftB+.004,ms)}
-  qT+=raw;if(qT>1){qT=0;let np=pr;if(ftA>ftB*1.3+1)np=Math.max(.6,pr-.1);else if(ftA<ftB*1.08&&pr<prMax)np=Math.min(prMax,pr+.05);
-    if(np!==pr){pr=np;renderer.setPixelRatio(pr);resize()}}}
+// The display's frame interval is estimated from a low percentile of recent frame times (one odd short frame can't fool it).
+// Resolution only drops after two slow checks in a row, never below 1x unless the game is really struggling (<30 fps)
+let dtS=1/60,qT=0,slow=0,pr=Math.min(devicePixelRatio,1.5);const prMax=Math.min(devicePixelRatio,2),ftR=new Float32Array(120);let ftI=0,ftN=0;
+function quality(raw){const ms=raw*1000;if(ms>1&&ms<200){ftR[ftI]=ms;ftI=(ftI+1)%120;ftN=Math.min(120,ftN+1)}
+  qT+=raw;if(qT<1||ftN<60)return;qT=0;const s=Array.from(ftR.slice(0,ftN)).sort((a,b)=>a-b),iv=s[Math.floor(ftN*.2)],avg=s.reduce((a,b)=>a+b,0)/ftN;
+  let np=pr;if(avg>iv*1.35+1){if(++slow>=2){slow=0;np=Math.max(avg>33?.75:Math.min(1,devicePixelRatio),pr-.15)}}else{slow=0;if(avg<iv*1.12&&pr<prMax)np=Math.min(prMax,pr+.1)}
+  if(Math.abs(np-pr)>.01){pr=np;renderer.setPixelRatio(pr);resize()}}
 const fpsEl=document.getElementById('fps');let fpsN=0,fpsT=0;
 function frameLoop(now){const raw=(now-last)/1000;last=now;quality(raw);
   fpsN++;fpsT+=raw;if(fpsT>=.5){const v=Math.round(fpsN/fpsT);fpsEl.textContent=v+' fps';fpsEl.className='fps'+(v<30?' low':v<55?' mid':'');fpsN=0;fpsT=0}const r0=Math.min(.05,Math.max(0,raw));dtS+=(r0-dtS)*.35;if(Math.abs(r0-dtS)>.02)dtS=r0;const rdt=dtS;
