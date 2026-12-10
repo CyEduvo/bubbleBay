@@ -1,0 +1,18 @@
+# Bubblebay
+
+Two low-poly underwater driving games built with Three.js, set in Bubblebay, a seafloor town. You drive the Clamcar, a clam-shell car with a propeller.
+
+- **Delivery** (`delivery.html`): drive around town, pick up packages and deliver them before the timer runs out.
+- **Serpent Chase** (`chase.html`): an endless run toward the camera while a giant eldritch sea serpent chases you.
+
+Open `index.html` to pick a game. No build step: each game is one HTML file that loads Three.js r128 from cdnjs. Serve the folder with any static server (for example `python3 -m http.server`) or GitHub Pages.
+
+## Controls
+
+| | Delivery | Serpent Chase |
+|---|---|---|
+| Drive | W/S or ↑/↓ | automatic |
+| Steer | A/D or ←/→ | A/D or ←/→ |
+| Boost | Shift | Shift |
+| Jump | Space | Space |
+| Other | N skip job, R reset, P pause, M mute, G effects | P pause, M mute, G effects, Enter retry |
