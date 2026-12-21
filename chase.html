@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030f13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>/* touch devices get the app layout: the game fills the screen, no page around it */
+(function(){var d=document.documentElement,m=function(q){return matchMedia(q).matches};
+if(m('(pointer:coarse)')||(navigator.maxTouchPoints>1&&!m('(hover:hover)')))d.classList.add('app','touchy');if(self!==top)d.classList.add('embed')})()</script>
 <title>Bubblebay serpent chase</title>
 <meta name="claude:search" content="A 3D low-poly endless chase game made with Three.js. You drive the Clamcar, a clam-shell car, nonstop toward the camera down a seafloor street while a gigantic many-eyed eldritch sea serpent with gaping jaws chases you from behind. Steer, jump urchins and crates, boost, collect pearls and survive as long as you can. Like an endless runner or boulder-chase level.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -91,9 +97,67 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
 .frame.imm{position:fixed;inset:0;z-index:50;height:auto;min-height:0;border-radius:0;border:0;box-shadow:none}
 .frame:fullscreen{height:100%;border-radius:0;border:0}
 #fsBtn{right:116px;display:grid;place-items:center}#fsBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+
+/* ---- Phones and tablets ---- */
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+.frame{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.frame button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html.app,html.app body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.app body{min-height:0;background:#000}
+html.app .wrap{padding:0;max-width:none;height:100%}
+html.app h1,html.app .sub,html.app .legend,html.app .note{display:none}
+html.app .frame{height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;touch-action:none}
+.frame.imm{height:100%;touch-action:none}
+.touchy .touch{display:flex}
+.touch button{-webkit-user-select:none;user-select:none;transition:transform .06s,background-color .06s,border-color .06s}
+.touch button.on{background:#ffffff40;border-color:#fff;transform:scale(.93)}
+.hud{top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left))}
+.ic{--o:0px;right:calc(max(12px,env(safe-area-inset-right)) + var(--o))}
+#pauseBtn{--o:52px;right:calc(max(12px,env(safe-area-inset-right)) + var(--o))}
+#fsBtn{--o:104px;right:calc(max(12px,env(safe-area-inset-right)) + var(--o))}
+.touch{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+.start,.pause{overflow:auto}
+.opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+.btn2{font:600 16px Fredoka,sans-serif;background:#0009;color:#fff;border:2px solid #fff8;border-radius:999px;padding:8px 18px;min-height:44px;cursor:pointer}
+.btn2:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (min-width:768px) and (min-height:600px){html.app .touch button{width:88px;height:88px}html.app .touch .g{gap:18px}html.app .touch .lb{font-size:13px}}
+@media (max-height:500px){.logo{font-size:min(9vw,16vh)}.tag{margin:6px auto 10px;font-size:15px}.best{margin-top:6px}.btn{padding:10px 32px;font-size:19px}.opts{margin-top:12px}}
+.touch{bottom:calc(58px + env(safe-area-inset-bottom))}
+#warn div{bottom:calc(10px + env(safe-area-inset-bottom))}
+.ic{top:max(12px,env(safe-area-inset-top))}.fps{top:calc(max(12px,env(safe-area-inset-top)) + 52px);right:max(12px,env(safe-area-inset-right))}
+@media (max-height:500px){.hud{min-width:0;padding:6px 10px 8px}.dist b{font-size:24px}.prog{margin:4px 0}.meter{margin-top:3px}.meter .bar{width:110px}.hud .stats{margin-top:4px}
+  #over .card{padding:10px 14px 14px}#over .logo{font-size:min(7vw,13vh)!important}.nb{margin-top:6px}.sgrid{margin:8px 0 4px;gap:6px}.sgrid div{padding:5px 4px}.sgrid b{font-size:22px}.sgrid span{font-size:12px}#overT{margin:4px 0 8px}.tips{margin:0 0 10px;font-size:13px}}
+/* ---- Touch buttons: bubble-glass pods in the Clamcar's colours ---- */
+.touch button{--ac:#f3dca4;display:grid;place-items:center;position:relative;padding:0;color:#fff;border:3px solid #f3dca4b3;
+  background:radial-gradient(circle at 34% 28%,#ffffff60 0 7%,#ffffff1a 20%,#0e4653a6 58%,#05202ad9);
+  box-shadow:0 5px 0 #0009,inset 0 -7px 14px #0007,inset 0 3px 6px #ffffff22}
+.touch button svg{position:absolute;left:18%;top:18%;width:64%;height:64%;pointer-events:none;filter:drop-shadow(0 2px 1px #0008);overflow:visible}
+.touch button[data-k=right] svg{transform:scaleX(-1)}
+.touch button.on{border-color:var(--ac);background:radial-gradient(circle at 34% 28%,#ffffff80 0 8%,color-mix(in srgb,var(--ac) 45%,#0e4653) 55%,#05202ae6);box-shadow:0 1px 0 #0009,0 0 22px 3px var(--ac),inset 0 -4px 10px #0006;transform:translateY(4px) scale(.95)}
+.touch button.on svg{transform:scale(1.08)}.touch button[data-k=right].on svg{transform:scale(-1.08,1.08)}
+.touch button[data-k=boost]{--ac:#7ff4ff}.touch button[data-k=jump]{--ac:#ffd76e}.touch button[data-k=up]{--ac:#8dffa8}.touch button[data-k=down]{--ac:#ff8a9a}
+.touch .lb{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:5px;font:700 11px/1 Fredoka,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap;pointer-events:none}
+/* boost pod wears a ring that empties as you spend boost */
+.touch button[data-k=boost]::before{content:"";position:absolute;inset:-8px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(#7ff4ff calc(var(--b,1)*360deg),#ffffff1c 0);
+  -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px))}
+.touch button[data-k=boost].low::before{animation:lowb .5s ease-in-out infinite alternate}@keyframes lowb{to{opacity:.35}}
+/* jump pod pulses yellow when something you should jump is coming */
+.touch button.nudge{animation:nudge .42s ease-in-out infinite alternate}
+@keyframes nudge{from{box-shadow:0 5px 0 #0009,0 0 0 0 #ffd76e00,inset 0 -7px 14px #0007}to{box-shadow:0 5px 0 #0009,0 0 0 9px #ffd76e55,0 0 26px 6px #ffd76e,inset 0 -7px 14px #0007;border-color:#ffd76e}}
+@media (prefers-reduced-motion:reduce){.touch button.nudge{animation:none;border-color:#ffd76e;box-shadow:0 0 20px 4px #ffd76e}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-steer" viewBox="0 0 48 48"><path d="M29 9 14 24l15 15" fill="none" stroke="#3d3656" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 9 14 24l15 15" fill="none" stroke="#f3dca4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="38" cy="16" r="2.6" fill="none" stroke="#bff4ff" stroke-width="1.6"/><circle cx="40" cy="31" r="1.8" fill="none" stroke="#bff4ff" stroke-width="1.4"/></symbol>
+  <symbol id="i-boost" viewBox="0 0 48 48"><g stroke="#3d3656" stroke-width="2.4" fill="#ffd76e"><ellipse cx="24" cy="13" rx="5.5" ry="10"/><ellipse cx="24" cy="13" rx="5.5" ry="10" transform="rotate(120 24 24)"/><ellipse cx="24" cy="13" rx="5.5" ry="10" transform="rotate(240 24 24)"/></g><circle cx="24" cy="24" r="5.5" fill="#ff7b8a" stroke="#3d3656" stroke-width="2.4"/><circle cx="24" cy="24" r="2" fill="#ffb0be"/><circle cx="40" cy="8" r="3.2" fill="none" stroke="#bff4ff" stroke-width="1.8"/><circle cx="44" cy="17" r="2" fill="none" stroke="#bff4ff" stroke-width="1.5"/></symbol>
+  <symbol id="i-jump" viewBox="0 0 48 48"><path d="M17 12l7-7 7 7" fill="none" stroke="#3d3656" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 12l7-7 7 7" fill="none" stroke="#f3dca4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g stroke="#3d3656" stroke-width="2" stroke-linejoin="round"><rect x="10" y="35" width="7" height="7" rx="2.5" fill="#3d3656"/><rect x="31" y="35" width="7" height="7" rx="2.5" fill="#3d3656"/><polygon points="7,34 12,24 24,20 36,24 41,34" fill="#ff7b8a"/><polygon points="12,24 24,20 36,24 24,28" fill="#ffb0be"/><rect x="6" y="32" width="36" height="5" rx="2" fill="#ffd76e"/></g>
+    <circle cx="19" cy="17" r="3.4" fill="#fff" stroke="#3d3656" stroke-width="1.6"/><circle cx="29" cy="17" r="3.4" fill="#fff" stroke="#3d3656" stroke-width="1.6"/><circle cx="19" cy="17.6" r="1.5" fill="#3d3656"/><circle cx="29" cy="17.6" r="1.5" fill="#3d3656"/></symbol>
+  <symbol id="i-go" viewBox="0 0 48 48"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 27l12-12 12 12M12 39l12-12 12 12" stroke="#3d3656" stroke-width="12"/><path d="M12 27l12-12 12 12" stroke="#8dffa8" stroke-width="6"/><path d="M12 39l12-12 12 12" stroke="#f3dca4" stroke-width="6"/></g></symbol>
+  <symbol id="i-brake" viewBox="0 0 48 48"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l12 12 12-12" stroke="#3d3656" stroke-width="12"/><path d="M12 19l12 12 12-12" stroke="#ff8a9a" stroke-width="6"/></g><rect x="13" y="36" width="22" height="6" rx="3" fill="#ff8a9a" stroke="#3d3656" stroke-width="2"/></symbol>
+</svg>
 <div class="wrap">
 <h1>Bubblebay</h1>
 <p class="sub">Something enormous woke up under the town. Keep driving.</p>
@@ -111,14 +175,14 @@ kbd{background:var(--sand);color:#4a1a22;border-radius:6px;padding:1px 7px;font:
     <div class="pw"><span class="chip" id="chShield" hidden style="--c:#9ff6ff">Shield<i></i></span><span class="chip" id="chTank" hidden style="--c:#ffd76e">Free boost<i></i></span><span class="chip" id="chMagnet" hidden style="--c:#ff7ab8">Magnet<i></i></span></div>
   </div>
   <div class="touch">
-    <div class="g"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
-    <div class="g"><button data-k="boost" aria-label="Bubble boost">⚡</button><button data-k="jump" aria-label="Jump">⤒</button></div>
+    <div class="g"><button data-k="left" aria-label="Steer left"><svg viewBox="0 0 48 48"><use href="#i-steer"/></svg><span class="lb">Left</span></button><button data-k="right" aria-label="Steer right"><svg viewBox="0 0 48 48"><use href="#i-steer"/></svg><span class="lb">Right</span></button></div>
+    <div class="g"><button data-k="boost" aria-label="Bubble boost"><svg viewBox="0 0 48 48"><use href="#i-boost"/></svg><span class="lb">Boost</span></button><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 48 48"><use href="#i-jump"/></svg><span class="lb">Jump</span></button></div>
   </div>
   <button class="ic" id="muteBtn" aria-label="Mute sound" hidden>♪</button>
   <button class="ic" id="fsBtn" aria-label="Full screen"><svg viewBox="0 0 24 24"><path id="fsIc" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="ic" id="pauseBtn" aria-label="Pause" hidden>❚❚</button>
   <div class="fps" id="fps" aria-hidden="true">-- fps</div>
-  <div class="pause" id="pause" hidden><div><div class="logo" style="font-size:clamp(36px,6vw,60px);animation:none">Paused</div><p class="tag">It's waiting for you too.</p><button class="btn" id="resume">Keep driving</button></div></div>
+  <div class="pause" id="pause" hidden><div><div class="logo" style="font-size:clamp(36px,6vw,60px);animation:none">Paused</div><p class="tag">It's waiting for you too.</p><button class="btn" id="resume">Keep driving</button><div class="opts"><button class="btn2" id="fxBtn" type="button"></button></div></div></div>
   <div class="start" id="over" hidden><div class="card"><div class="logo" style="font-size:clamp(36px,7vw,72px)">It got you</div><div class="nb" id="newBest" hidden>New best run!</div>
     <div class="sgrid"><div><b id="oD">0</b><span>metres</span></div><div><b id="oL">1</b><span>level</span></div><div><b id="oP">0</b><span>pearls</span></div><div><b id="oC">0</b><span>close calls</span></div></div>
     <p class="best" id="overT"></p><button class="btn" id="again">Run again</button></div></div>
@@ -137,8 +201,9 @@ const frame=document.getElementById('frame'),cv=document.getElementById('c');
 if(!window.THREE){document.getElementById('start').firstElementChild.textContent='Could not load 3D engine';}
 else{
 const T=THREE;
+const TOUCHY=document.documentElement.classList.contains('app');// phones and tablets: lighter shadows, resolution and post buffer
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCHY?1.25:1.5));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 const WATER=0x0d3540;
 const scene=new T.Scene();
@@ -147,7 +212,7 @@ scene.fog=new T.Fog(WATER,30,165);
 const cam=new T.PerspectiveCamera(64,1,0.5,400);
 const hemi=new T.HemisphereLight(0x9fdce6,0x3a2a2e,0.55);scene.add(hemi);
 const sun=new T.DirectionalLight(0xd8ffe8,0.6);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+sun.castShadow=true;sun.shadow.mapSize.set(TOUCHY?1024:2048,TOUCHY?1024:2048);
 Object.assign(sun.shadow.camera,{left:-60,right:60,top:70,bottom:-70,near:10,far:220});
 scene.add(sun,sun.target);
 
@@ -583,25 +648,42 @@ let roarT=0,nextGrowl=3,state='title',paused=false,el=0,gap=34,danger=0,stun=0,s
 let best=+(lsGet('bubblebay-run-best')||0);
 const keys={};
 const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ShiftLeft:'boost',ShiftRight:'boost'};
+const RUNNING=()=>state==='run';
 const startEl=document.getElementById('start'),overEl=document.getElementById('over'),pauseEl=document.getElementById('pause'),pauseBtn=document.getElementById('pauseBtn');
 addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(!e.repeat&&state==='run'&&!paused)jumpReq=true}
   if(map[e.code]){keys[map[e.code]]=true;e.preventDefault()}
   if(e.code==='KeyM')setMute(!muted);
-  if(e.code==='KeyG'){fx=!fx;lsSet('bubblebay-fx',fx?'1':'0')}
+  if(e.code==='KeyG')setFx(!fx);
   if((e.code==='KeyP'||e.code==='Escape')&&state==='run')setPause(!paused);
   if(e.code==='Enter'&&state==='over'&&overT>3.4)begin()});
 addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-for(const b of document.querySelectorAll('.touch button')){const k=b.dataset.k;
-  b.addEventListener('pointerdown',e=>{keys[k]=true;b.setPointerCapture(e.pointerId);e.preventDefault()});
-  for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys[k]=false)}
-function setPause(p){paused=p;pauseEl.hidden=!p;for(const k in keys)keys[k]=false;if(ac){p?ac.suspend():ac.resume()}if(!p)cv.focus()}
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;tClear()});
+// Touch buttons: each finger holds the button under it, and can slide from one button to the next (left to right and back)
+const touchEl=document.querySelector('.touch'),tKeys=new Map(),tBtns=[...touchEl.querySelectorAll('button')];
+function tSync(){const on=new Set(tKeys.values());for(const b of tBtns){const k=b.dataset.k,v=on.has(k);keys[k]=v;b.classList.toggle('on',v)}}
+const boostPod=touchEl.querySelector('[data-k=boost]'),jumpPod=touchEl.querySelector('[data-k=jump]');
+function tBoost(b){b=Math.round(b*50)/50;if(boostPod._b!==b){boostPod._b=b;boostPod.style.setProperty('--b',b);boostPod.classList.toggle('low',b<.15)}}
+function tClear(){tKeys.clear();tSync()}
+function tAt(e){const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest?el.closest('.touch button'):null;return b?b.dataset.k:null}
+function tPress(id,k){tKeys.set(id,k);if(k==='jump'&&RUNNING()&&!paused)jumpReq=true;if(navigator.vibrate&&k==='jump')try{navigator.vibrate(12)}catch(e){}tSync()}
+touchEl.addEventListener('pointerdown',e=>{const k=tAt(e);if(!k)return;e.preventDefault();tPress(e.pointerId,k)});
+touchEl.addEventListener('pointermove',e=>{if(!tKeys.has(e.pointerId))return;const k=tAt(e);if(k&&k!==tKeys.get(e.pointerId))tPress(e.pointerId,k)});
+for(const ev of['pointerup','pointercancel'])touchEl.addEventListener(ev,e=>{if(tKeys.delete(e.pointerId))tSync()});
+frame.addEventListener('contextmenu',e=>e.preventDefault());
+// Show the touch buttons as soon as someone touches the screen (an iPad with a trackpad reports a fine pointer)
+// and wake the audio again after iOS interrupts it (a call, the lock screen, another app)
+function wake(e){if(e.pointerType==='touch'||e.type==='touchend')document.documentElement.classList.add('touchy');if(ac&&ac.state!=='running'&&!paused&&RUNNING())ac.resume()}
+addEventListener('pointerdown',wake,{capture:true,passive:true});addEventListener('touchend',wake,{capture:true,passive:true});
+// Pause when the game goes to the background (home button, app switcher, another tab)
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&RUNNING()&&!paused)setPause(true)});
+addEventListener('pagehide',()=>{if(RUNNING()&&!paused)setPause(true)});
+function setPause(p){paused=p;pauseEl.hidden=!p;for(const k in keys)keys[k]=false;tClear();if(ac){p?ac.suspend():ac.resume()}if(!p)cv.focus()}
 document.getElementById('bestT').textContent=best?'Best run: '+best+' m':'';
 function clearWorld(){while(chunks.length)dropChunk(chunks.pop());for(const o of obs){scene.remove(o.g);o.g.traverse(m=>{if(m.isMesh&&!KEEP.has(m.geometry))m.geometry.dispose()})}obs.length=0;
   for(const p of pearls)scene.remove(p.m);pearls.length=0}
 function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assign(st,{x:0,y:0,z:0,v:20,vx:0,vy:0,boost:1});
-  el=0;gap=34;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;clearPows();nextPowZ=170;recoil=0;active.shield=active.tank=active.magnet=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);resetAmbush();resetCave();
+  el=0;gap=36;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;clearPows();nextPowZ=170;recoil=0;active.shield=active.tank=active.magnet=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);resetAmbush();resetCave();
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
 // ---- Full screen ----
@@ -610,6 +692,7 @@ const inFS=()=>document.fullscreenElement||document.webkitFullscreenElement;
 function setFS(on){frame.classList.toggle('imm',on);document.documentElement.style.overflow=on?'hidden':'';
   try{if(on&&!inFS()){const rq=frame.requestFullscreen||frame.webkitRequestFullscreen;const p=rq&&rq.call(frame);if(p&&p.catch)p.catch(()=>{})}
     else if(!on&&inFS()){const ex=document.exitFullscreen||document.webkitExitFullscreen;const p=ex&&ex.call(document);if(p&&p.catch)p.catch(()=>{})}}catch(e){}
+  try{if(self!==top)parent.postMessage({bubblebay:'imm',on:on},'*')}catch(e){}
   fsBtn.setAttribute('aria-label',on?'Exit full screen':'Full screen');fsIc.setAttribute('d',on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');cv.focus()}
 fsBtn.addEventListener('click',()=>setFS(!frame.classList.contains('imm')));
 for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{if(inFS())realFS=true;else if(realFS){realFS=false;if(frame.classList.contains('imm'))setFS(false)}});
@@ -626,7 +709,7 @@ function caught(){state='over';document.getElementById('newBest').hidden=!(Math.
   document.getElementById('bs').textContent=best}
 
 // ---- Post-processing: underwater wobble, grading, and a red pulse when the serpent is close ----
-const RT=renderer.capabilities.isWebGL2&&T.WebGLMultisampleRenderTarget?T.WebGLMultisampleRenderTarget:T.WebGLRenderTarget;
+const RT=!TOUCHY&&renderer.capabilities.isWebGL2&&T.WebGLMultisampleRenderTarget?T.WebGLMultisampleRenderTarget:T.WebGLRenderTarget;
 const rt=new RT(4,4,{format:T.RGBAFormat});
 const postU={tDiff:{value:rt.texture},uTime:U.uTime,uBoost:U.uBoost,uDanger:{value:0},uFlash:{value:0},uRes:{value:new T.Vector2(1,1)}};
 const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:postU,depthTest:false,depthWrite:false,
@@ -651,7 +734,8 @@ const post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:po
       col+=(h(vUv*uRes+fract(uTime))-.5)*.012;
       gl_FragColor=vec4(col,1.);}`}));
 const postScene=new T.Scene();postScene.add(post);const postCam=new T.Camera();
-let fx=lsGet('bubblebay-fx')!=='0';
+let fx=lsGet('bubblebay-fx')!=='0';const fxBtn=document.getElementById('fxBtn');
+function setFx(v){fx=v;lsSet('bubblebay-fx',fx?'1':'0');fxBtn.textContent='Water effects: '+(fx?'on':'off')}setFx(fx);fxBtn.addEventListener('click',()=>setFx(!fx));
 function resize(){const w=frame.clientWidth,h=frame.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;baseFov=w/h<1?78:64;cam.fov=baseFov;cam.updateProjectionMatrix();
   const v=renderer.getDrawingBufferSize(new T.Vector2());bufH=v.y;rt.setSize(v.x,v.y);postU.uRes.value.copy(v)}
 const ro=new ResizeObserver(resize);ro.observe(frame);resize();
@@ -667,7 +751,9 @@ function drawWarn(){let n=0;if(fw>.35){for(const d of warnPool)d.hidden=true;ret
   if(state==='run')for(const p of pows){if(!p.alive)continue;const dz=p.z-st.z;if(dz<9||dz>60||n>=warnPool.length)continue;
     tmpV.set(p.x,0,st.z+12).project(cam);const d=warnPool[n++],k=1-(dz-9)/51;d.hidden=false;d.className='p';d.style.setProperty('--pc','#'+new T.Color(PW[p.kind].c).getHexString());d.style.background='#'+new T.Color(PW[p.kind].c).getHexString();
     d.textContent='★ '+PW[p.kind].name.replace('!','');d.style.left=((tmpV.x*.5+.5)*100)+'%';d.style.opacity=(.4+.6*k).toFixed(2);d.style.transform=`translateX(-50%) scale(${(.75+.45*k).toFixed(2)})`}
-  for(;n<warnPool.length;n++)warnPool[n].hidden=true}
+  for(;n<warnPool.length;n++)warnPool[n].hidden=true;
+  let nj=false;if(state==='run'&&fw<=.35)for(const o of obs)if(o.alive&&o.jump&&!o.passed){const dz=o.z-st.z;if(dz>4&&dz<26&&Math.abs(o.x-st.x)<o.r+3){nj=true;break}}
+  if(jumpPod._n!==nj){jumpPod._n=nj;jumpPod.classList.toggle('nudge',nj)}}
 
 // ---- The roar: rears up, jaws wide, eyes flare, a shockwave rolls out and the screen shakes ----
 const RD=2.6;
@@ -758,7 +844,7 @@ function impact(j){const x=j.to.x,z=j.to.z;addSplash(x,z);if(j.mk)j.mk.hit=0;
   const d=Math.hypot(st.x-x,st.z-z);sfx.splash(Math.max(.2,1-d/60));
   if(state==='run'&&d<3.1&&st.y<2.4){
     if(active.shield>0){popAt(V3(st.x,4,st.z),'Blocked!','p');stars(st.x,2,st.z,18,10,.6,1,1,1);shake=Math.max(shake,.3)}
-    else{stun=Math.max(stun,.85);gap-=2;popAt(V3(st.x,3.5,st.z),'Soaked!','h');sus.vp+=5;sus.vr+=(RND()-.5)*8;sus.vy+=2.5;shake=Math.max(shake,.7);sfx.bonk();
+    else{stun=Math.max(stun,.85);gap-=1.5;popAt(V3(st.x,3.5,st.z),'Soaked!','h');sus.vp+=5;sus.vr+=(RND()-.5)*8;sus.vy+=2.5;shake=Math.max(shake,.7);sfx.bonk();
       for(let i=0;i<14;i++)bubble(st.x,1.5,st.z,i%2);for(let i=0;i<14;i++)dustPS.spawn({x:st.x,y:2,z:st.z,vx:(RND()-.5)*10,vy:2+RND()*5,vz:(RND()-.5)*10,gr:-8,dr:1,life:.7,s0:.8,s1:2,r:.8,g:.96,b:1,a:.7})}}
   else if(d<8&&state==='run')shake=Math.max(shake,.25)}
 // small serpents: a purple brood-spawn with a cluster of eyes, and a teal hydra with two or three heads
@@ -842,7 +928,7 @@ function dropHit(d){if(d.mk)d.mk.hit=0;const x=d.x,z=d.z;
   const dd=Math.hypot(st.x-x,st.z-z);sfx.crash(Math.max(.25,1-dd/50));
   if(state==='run'&&dd<2.9&&st.y<3.5){
     if(active.shield>0){popAt(V3(st.x,4,st.z),'Blocked!','p');stars(st.x,2,st.z,18,10,.6,1,1,1);shake=Math.max(shake,.3)}
-    else{stun=Math.max(stun,.85);gap-=3;popAt(V3(st.x,3.5,st.z),'Bonk!','h');sus.vp+=6;sus.vy-=3;sus.vr+=(RND()-.5)*8;shake=Math.max(shake,.8);sfx.bonk()}}
+    else{stun=Math.max(stun,.85);gap-=2;popAt(V3(st.x,3.5,st.z),'Bonk!','h');sus.vp+=6;sus.vy-=3;sus.vr+=(RND()-.5)*8;shake=Math.max(shake,.8);sfx.bonk()}}
   else if(dd<8&&state==='run')shake=Math.max(shake,.35)}
 function stepCave(dt){const kc=Math.floor(st.z/CAVE),ck=caveK(st.z);
   awayOn=kc>=1&&st.z>=kc*CAVE-8&&st.z-gap<kc*CAVE+CL+6;
@@ -876,7 +962,7 @@ function step(dt){
   for(const k in active)active[k]=Math.max(0,active[k]-dt);recoil=Math.max(0,recoil-dt*.8);
   st.boost=Math.max(0,Math.min(1,st.boost+(boosting?(active.tank>0?0:-.5):.05)*dt));
   stun=Math.max(0,stun-dt);
-  const target=B*(stun>0?.45:1)+(boosting?11:0);st.v+=(target-st.v)*Math.min(1,dt*2.5);
+  const target=B*(stun>0?.6:1)+(boosting?11:0);st.v+=(target-st.v)*Math.min(1,dt*2.5);
   const steer=((keys.right?1:0)-(keys.left?1:0))*(fw>.5?-1:1);
   st.vx+=(steer*17-st.vx)*(1-Math.exp(-dt*(steer?9:11)));st.x+=st.vx*dt;
   if(Math.abs(st.x)>HALFR-1.5){st.x=Math.sign(st.x)*(HALFR-1.5);st.vx*=-.2}
@@ -891,13 +977,13 @@ function step(dt){
   for(const o of obs){if(!o.alive||st.y>o.h-.4)continue;const dx=st.x-o.x,dz=st.z-o.z;
     if(active.shield>0&&Math.hypot(dx,dz)<o.r+2.6){o.alive=false;o.passed=true;o.g.visible=false;sfx.smash();shake=Math.max(shake,.3);sus.vp+=2;stars(o.x,1.5,o.z,18,11,.6,1,1,1);
       for(let i=0;i<10;i++)puff(o.x,1,o.z,(RND()-.5)*12,3+RND()*4,(RND()-.3)*10,1);popAt(V3(st.x,4,st.z),'Smash!','p');continue}
-    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;stars(o.x,1.5,o.z,16,10,1,.65,.3,.9);popAt(V3(st.x,3.5,st.z),'Slowed!','h');sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=4;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
+    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;stars(o.x,1.5,o.z,16,10,1,.65,.3,.9);popAt(V3(st.x,3.5,st.z),'Slowed!','h');sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=2.5;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
   for(const o of obs){if(o.passed||st.z<o.z+o.r)continue;o.passed=true;
     if(o.alive&&Math.abs(st.x-o.x)<o.r+3.6){closeN++;st.boost=Math.min(1,st.boost+.08);const jumped=st.y>.6;popAt(V3(st.x,4,st.z),jumped?'Clean jump!':'Close call!','c');
       for(let i=0;i<10;i++)glowPS.spawn({x:st.x+(RND()-.5)*4,y:st.y+.5+RND()*2,z:st.z-1,vz:-14-RND()*8,life:.45,s0:.5,s1:.1,r:1,g:.95,b:.6,a:.9})}}
   for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN+=p.gold?3:1;st.boost=Math.min(1,st.boost+(p.gold?.35:.25));if(p.gold)stars(p.x,1.4,p.z,22,9,1,.85,.4,1.3);else stars(p.x,1.4,p.z,22,9,.6,.95,1,1.2);glowPS.spawn({x:p.x,y:1.4,z:p.z,life:.35,s0:2,s1:6,r:.5,g:.9,b:1,a:.8});popAt(V3(p.x,3,p.z),p.gold?'+3 treasure':'+ boost','p');sfx.pearl()}}
   stepCave(dt);
-  if(awayOn)gap=Math.max(12,gap);else{const S=B+1.1+Math.max(0,gap-30)*.3;gap=Math.min(42,gap+(st.v-S)*dt)}
+  if(awayOn)gap=Math.max(12,gap);else{const S=B+.55+Math.max(0,gap-30)*.3-Math.max(0,14-gap)*.06;gap=Math.min(42,gap+(st.v-S)*dt)}
   danger=Math.max(0,Math.min(1,(26-gap)/19))*(1-away);
   if(gap<6.5&&!awayOn&&away<.3)caught();
   if(engG){engG.gain.setTargetAtTime(.05+st.v/49*.1,ac.currentTime,.1);engO.frequency.setTargetAtTime(40+st.v*2.6,ac.currentTime,.1)}
@@ -905,7 +991,7 @@ function step(dt){
   stepAmbush(dt);if(!hyd.on&&hyd.pend<0&&!awayOn){nextRoar-=dt;if(nextRoar<0)roar()}
   bubT+=dt;const rate=boosting?.015:.07;
   while(bubT>rate){bubT-=rate;bubble(st.x+(Math.random()-.5)*.6,st.y+1.4,st.z-3.6,boosting)}
-  hudT(distEl,Math.floor(st.z));hudT(lvChip,'Level '+(lvlOf(st.z)+1));hudW(progEl,(st.z%STEP)/STEP*100);dngm.classList.toggle('hot',danger>.55);bstm.classList.toggle('on',boosting);hudW(bstEl,st.boost*100);hudW(dngEl,Math.max(.04,1-(gap-6.5)/35.5)*100);hudT(plEl,pearlsN);
+  hudT(distEl,Math.floor(st.z));hudT(lvChip,'Level '+(lvlOf(st.z)+1));hudW(progEl,(st.z%STEP)/STEP*100);dngm.classList.toggle('hot',danger>.55);bstm.classList.toggle('on',boosting);hudW(bstEl,st.boost*100);tBoost(st.boost);hudW(dngEl,Math.max(.04,1-(gap-6.5)/35.5)*100);hudT(plEl,pearlsN);
 }
 function animate(dt){
   // car
@@ -1001,7 +1087,7 @@ function animate(dt){
 // drops when frames run long and climbs back when there is headroom
 // The display's frame interval is estimated from a low percentile of recent frame times (one odd short frame can't fool it).
 // Resolution only drops after two slow checks in a row, never below 1x unless the game is really struggling (<30 fps)
-let dtS=1/60,qT=0,slow=0,pr=Math.min(devicePixelRatio,1.5);const prMax=Math.min(devicePixelRatio,2),ftR=new Float32Array(120);let ftI=0,ftN=0;
+let dtS=1/60,qT=0,slow=0,pr=Math.min(devicePixelRatio,TOUCHY?1.25:1.5);const prMax=Math.min(devicePixelRatio,TOUCHY?1.5:2),ftR=new Float32Array(120);let ftI=0,ftN=0;
 function quality(raw){const ms=raw*1000;if(ms>1&&ms<200){ftR[ftI]=ms;ftI=(ftI+1)%120;ftN=Math.min(120,ftN+1)}
   qT+=raw;if(qT<1||ftN<60)return;qT=0;const s=Array.from(ftR.slice(0,ftN)).sort((a,b)=>a-b),iv=s[Math.floor(ftN*.2)],avg=s.reduce((a,b)=>a+b,0)/ftN;
   let np=pr;if(avg>iv*1.35+1){if(++slow>=2){slow=0;np=Math.max(avg>33?.75:Math.min(1,devicePixelRatio),pr-.15)}}else{slow=0;if(avg<iv*1.12&&pr<prMax)np=Math.min(prMax,pr+.1)}

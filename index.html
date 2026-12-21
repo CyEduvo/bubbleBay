@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030f13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Bubblebay games</title>
 <meta name="claude:search" content="A game menu for Bubblebay, a low-poly underwater town, with two 3D Three.js games to choose from: Delivery, where you drive the Clamcar around town delivering packages against a timer, and Serpent Chase, an endless runner where a giant eldritch sea serpent chases the car through town, kelp forests and sea caves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -93,6 +96,12 @@ kbd{font:600 12px Fredoka,sans-serif;min-width:24px;text-align:center;padding:2p
 .bar b{font-size:18px}
 iframe{flex:1;width:100%;border:0;background:var(--deep)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* phones and tablets: touch hints instead of keys, and no top bar while a game is full screen */
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+.tch{display:none}
+@media (pointer:coarse){.hint,.keys{display:none}.tch{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-bottom:18px}.top .tch{margin:0;font-size:14px}}
+.play{height:100%;padding-bottom:env(safe-area-inset-bottom)}
+.play.imm .bar{display:none}
 </style>
 </head>
 <body>
@@ -112,6 +121,7 @@ iframe{flex:1;width:100%;border:0;background:var(--deep)}
       <p class="lead">Two ways to take the Clamcar out. Pick a game.</p>
     </div>
     <div class="hint"><span><kbd>F</kbd> full screen</span><span><kbd>M</kbd> mute</span><span><kbd>P</kbd> pause</span></div>
+    <p class="tch">Touch screen? Use the on-screen buttons. Turn your phone sideways for the widest view.</p>
   </div>
   <div class="cards">
     <a class="card del" href="#delivery" aria-label="Play Delivery">
@@ -160,6 +170,7 @@ iframe{flex:1;width:100%;border:0;background:var(--deep)}
         <p>Cruise the sunny seafloor town, pick up packages and drop them off before the timer runs out.</p>
         <ul class="tags"><li>Timed jobs</li><li>Open town</li><li>Minimap</li></ul>
         <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</span><span><kbd>Shift</kbd> boost</span><span><kbd>Space</kbd> jump</span></div>
+        <div class="tch"><span>◀ ▶ steer</span><span>▲ ▼ go and brake</span><span>⚡ boost</span><span>⤒ jump</span></div>
         <div class="foot"><span class="go">Play <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span><span class="best" id="bestDel"></span></div>
       </div>
     </a>
@@ -216,6 +227,7 @@ iframe{flex:1;width:100%;border:0;background:var(--deep)}
         <p>Outrun a giant many-eyed sea serpent through town, kelp forests and sea caves. Grab power-ups and dodge hydra jets.</p>
         <ul class="tags"><li>Endless run</li><li>Power-ups</li><li>Sea caves</li><li>Hydra ambush</li></ul>
         <div class="keys"><span><kbd>A</kbd><kbd>D</kbd> steer</span><span><kbd>Shift</kbd> boost</span><span><kbd>Space</kbd> jump</span></div>
+        <div class="tch"><span>◀ ▶ steer</span><span>⚡ boost</span><span>⤒ jump</span></div>
         <div class="foot"><span class="go">Play <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span><span class="best" id="bestRun"></span></div>
       </div>
     </a>
@@ -235,9 +247,11 @@ function bests(){const d=get('bubblebay-best'),r=get('bubblebay-run-best');
   document.getElementById('bestRun').innerHTML=r?'Best run<b>'+r.toLocaleString()+' m</b>':''}
 function route(){const g=games[location.hash.slice(1)];
   if(g){if(fr.getAttribute('src')!==g[0])fr.setAttribute('src',g[0]);nm.textContent=g[1];menu.hidden=true;play.hidden=false;fr.focus()}
-  else{play.hidden=true;menu.hidden=false;fr.removeAttribute('src');bests()}}
+  else{play.hidden=true;play.classList.remove('imm');menu.hidden=false;fr.removeAttribute('src');bests()}}
 document.getElementById('back').addEventListener('click',()=>{location.hash='';route()});
 addEventListener('hashchange',route);route();
+// a game in full screen asks us to hide the top bar (phones have no real full screen, so the game fills this page instead)
+addEventListener('message',e=>{if(e.source===fr.contentWindow&&e.data&&e.data.bubblebay==='imm')play.classList.toggle('imm',!!e.data.on)});
 // ambient bubbles
 const amb=document.getElementById('amb');
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(let i=0;i<18;i++){const b=document.createElement('i');const s=4+Math.random()*12;

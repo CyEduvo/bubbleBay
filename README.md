@@ -26,6 +26,19 @@ There's no build step. Each game is one HTML file that loads Three.js r128 from 
 
 GitHub Pages works too: point it at the `main` branch.
 
+### Phones and tablets
+
+Both games work on phones and tablets. On a touch screen the game fills the whole screen and shows on-screen buttons drawn in the Clamcar's colours:
+
+| Button | What it does |
+|---|---|
+| Sand arrows | Steer left and right. Slide your thumb between them without lifting it. |
+| Propeller (**Boost**) | Hold to bubble-boost. The ring around it shows how much boost is left. |
+| Hopping Clamcar (**Jump**) | Tap to jump. In Serpent Chase it pulses yellow when something you should jump is coming. |
+| Green and pink chevrons (**Go**, **Brake**) | Delivery only: drive forward, brake and reverse. |
+
+The game pauses by itself when you switch apps or lock the screen. The pause menu has the water-effects switch, and in Delivery also **Skip this job** and **Back to start**. Turn a phone sideways for the widest view.
+
 > Pressing **Play** switches to full screen. Press **F** to leave or re-enter it. If the browser blocks full screen, the game fills the window instead.
 
 ---
