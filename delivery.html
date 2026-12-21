@@ -162,7 +162,7 @@ const T=THREE;
 const TOUCHY=document.documentElement.classList.contains('app');// phones and tablets: lighter shadows, resolution and post buffer
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCHY?1.25:1.5));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=TOUCHY?T.PCFShadowMap:T.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 const WATER=0x2a9db0;
 const scene=new T.Scene();
 scene.background=new T.Color(WATER);
@@ -193,7 +193,7 @@ function causticPatch(sh){sh.uniforms.uTime=U.uTime;
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
   sh.fragmentShader=CAUSTIC+sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
     vec2 cp=mod(vWP.xz*.16+vec2(vWP.y*.04),6.28318)-250.;
-    float ca=caustic(cp,uTime*.55)+.6*caustic(cp*1.37+1.7,uTime*.4+3.);
+    float ca=caustic(cp,uTime*.55)*1.45;
     float up=clamp(vWN.y,0.,1.)*.85+.15;float depthFade=clamp(1.-vWP.y/60.,.3,1.);
     outgoingLight+=vec3(.55,.95,1.)*min(ca,1.6)*.45*up*depthFade*diffuseColor.rgb*1.6;
     gl_FragColor = vec4( outgoingLight, diffuseColor.a );`)}
@@ -207,6 +207,32 @@ const M=(geo,m,par,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z
 const COL={sand:0xdcc189,sand2:0xc4a46e,road:0xbb9264,pink:0xff7b8a,peach:0xffb08a,mint:0x7fd8be,lilac:0xa99cff,butter:0xffd76e,teal:0x4fb3b3,cream:0xfff3dc,stone:0x948fae,dark:0x3d3656,green:0x3f8f5a,green2:0x79c26a};
 const shade=(c,k)=>new T.Color(c).multiplyScalar(k);
 const glowM=mat(COL.butter,{emissive:COL.butter,emissiveIntensity:.55});
+// Merge a tree of meshes into as few meshes as possible. Plain flat-shaded colours share one vertex-coloured material
+// (one draw call for a whole chunk of houses, rocks and kelp); glowing, textured and special materials keep their own.
+// Meshes listed in noCast go in a bucket of their own that casts no shadow.
+const _bm=new T.Matrix4(),_bi=new T.Matrix4(),vcMs={};
+function vcMat(r,met,sway){const k=r+'|'+met+(sway?'s':'');if(!vcMs[k]){const m=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:r,metalness:met,flatShading:true});
+  m.onBeforeCompile=sway?swayPatch:causticPatch;m.userData.vc=1;m.userData.sway=!!sway;vcMs[k]=m}return vcMs[k]}
+const plainStd=mt=>mt.isMeshStandardMaterial&&!mt.map&&!mt.transparent&&mt.side===T.FrontSide&&mt.flatShading&&mt.emissive.getHex()===0&&
+  (mt.userData.vc||(!mt.vertexColors&&(mt.onBeforeCompile===causticPatch||mt.onBeforeCompile===swayPatch)));
+function bake(src,noCast){src.updateMatrixWorld(true);_bi.copy(src.matrixWorld).invert();const B=new Map();
+  src.traverse(m=>{if(!m.isMesh)return;const mt=m.material,vc=plainStd(mt),nc=!!(noCast&&noCast.has(mt))||!!m.userData.noCast;
+    const tm=vc?vcMat(mt.roughness,mt.metalness,mt.userData.sway||mt.onBeforeCompile===swayPatch):mt,key=tm.uuid+(nc?'n':'');
+    let e=B.get(key);if(!e)B.set(key,e={mt:tm,nc,vc,gs:[]});
+    const g0=m.geometry,g=g0.index?g0.toNonIndexed():g0.clone();g.applyMatrix4(_bm.multiplyMatrices(_bi,m.matrixWorld));
+    if(vc&&!(mt.userData.vc&&g.attributes.color)){const n=g.attributes.position.count,cl=new Float32Array(n*3),c=mt.color;for(let i=0;i<n;i++){cl[i*3]=c.r;cl[i*3+1]=c.g;cl[i*3+2]=c.b}g.setAttribute('color',new T.BufferAttribute(cl,3))}
+    e.gs.push(g)});
+  const out=new T.Group();
+  for(const e of B.values()){let n=0;for(const g of e.gs)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=e.vc?new Float32Array(n*3):null;let o=0;
+    const uv=!e.vc&&e.gs.every(g=>g.attributes.uv)?new Float32Array(n*2):null;// special shaders (light shafts) need their uvs
+    for(const g of e.gs){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(col)col.set(g.attributes.color.array,o*3);if(uv)uv.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count;g.dispose()}
+    const bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(pos,3));bg.setAttribute('normal',new T.BufferAttribute(nor,3));if(col)bg.setAttribute('color',new T.BufferAttribute(col,3));if(uv)bg.setAttribute('uv',new T.BufferAttribute(uv,2));bg.computeBoundingSphere();
+    const ms=new T.Mesh(bg,e.mt);ms.castShadow=!e.nc;ms.receiveShadow=true;ms.userData.noCast=e.nc;out.add(ms)}
+  return out}
+// Kelp sways in the vertex shader, so a whole forest costs a couple of draw calls
+function swayPatch(sh){causticPatch(sh);sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>\n',
+  '#include <begin_vertex>\n{float sw=max(0.,transformed.y);transformed.x+=sin(uTime*1.2+transformed.z*.13+transformed.x*.07)*sw*sw*.0045;transformed.z+=cos(uTime*.9+transformed.x*.11)*sw*sw*.0025;}\n')}
+
 
 // World layout: 3x3 grid of roads
 const SIZE=300,HALF=SIZE/2,ROAD=16,LINES=[-100,0,100];
@@ -221,6 +247,7 @@ const SIZE=300,HALF=SIZE/2,ROAD=16,LINES=[-100,0,100];
   const c=new T.Color();for(let i=0;i<p.count;i+=3){const k=hsh(p.getX(i)+p.getX(i+1),p.getY(i+2),3);c.set(COL.sand).lerp(new T.Color(COL.sand2),k*.8);for(let j=0;j<3;j++)cols.push(c.r,c.g,c.b)}
   geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.computeVertexNormals();
   const ground=new T.Mesh(geo,mat(0xffffff,{vertexColors:true}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground)}
+const STATIC0=scene.children.length;
 const roadM=mat(COL.road),dashM=mat(COL.cream),curbM=mat(0xd8b27e);
 for(const v of LINES){
   for(const vert of [0,1]){
@@ -293,21 +320,22 @@ for(let i=0,n=0;n<24&&i<400;i++){const l=pick(LINES),d=(rnd()-.5)*(SIZE-20),v=rn
   g.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});scene.add(g);obst.push({x,z,r:1.9,h:urchin?2.7:3,hurdle:true});n++}
 
 // Kelp: faceted leaves on a thin stalk, each segment sways
-const kelp=[];const kelpMs=[mat(COL.green),mat(COL.green2)],leafG=new T.OctahedronGeometry(.6,0),stalkG=new T.CylinderGeometry(.07,.09,2,3);
+const kelp=[];const kelpMs=[COL.green,COL.green2].map(c=>{const m=new T.MeshStandardMaterial({color:c,roughness:.85,flatShading:true});m.onBeforeCompile=swayPatch;return m}),leafG=new T.OctahedronGeometry(.6,0),stalkG=new T.CylinderGeometry(.07,.09,2,3);
+const deco=[],room=(x,z,r)=>{if(deco.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+r)**2))return false;deco.push({x,z,r});return true};
 const free=(x,z,pad)=>!LINES.some(l=>Math.abs(l-x)<ROAD/2+pad||Math.abs(l-z)<ROAD/2+pad)&&!(Math.abs(x)<HALF&&Math.abs(z)<HALF&&obst.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+1.5));
 for(let i=0;i<150;i++){
-  const x=(rnd()-.5)*SIZE*1.4,z=(rnd()-.5)*SIZE*1.4;if(!free(x,z,2))continue;
+  const x=(rnd()-.5)*SIZE*1.4,z=(rnd()-.5)*SIZE*1.4;if(!free(x,z,2)||!room(x,z,1.3))continue;
   const g=new T.Group();g.position.set(x,0,z);const segs=[];let parent=g;const n=5+Math.floor(rnd()*5);
   for(let k=0;k<n;k++){const seg=new T.Group();seg.position.y=k?2:0;M(stalkG,kelpMs[0],seg,0,1,0);
     const lf=M(leafG,kelpMs[k%2],seg,.35,1.2,0);lf.scale.set(.9,1.7,.25);lf.rotation.set(0,rnd()*6,.5);parent.add(seg);parent=seg;segs.push(seg)}
-  scene.add(g);kelp.push({segs,ph:rnd()*6})}
+  for(const sg of segs)sg.rotation.set((rnd()-.5)*.12,0,(rnd()-.5)*.14);scene.add(g)}
 // Rocks
 const rockMs=[mat(COL.stone),mat(shade(COL.stone,.8)),mat(0xb3a6c9)];
 for(let i=0;i<90;i++){const x=(rnd()-.5)*SIZE*1.3,z=(rnd()-.5)*SIZE*1.3;if(!free(x,z,1.5))continue;
-  const r=.5+rnd()*rnd()*3,m=M(jit(new T.IcosahedronGeometry(r,0),r*.35),pick(rockMs),scene,x,r*.3,z);m.rotation.y=rnd()*6;m.castShadow=m.receiveShadow=true}
+  const r=.5+rnd()*rnd()*3;if(!room(x,z,r*1.3))continue;const m=M(jit(new T.IcosahedronGeometry(r,0),r*.35),pick(rockMs),scene,x,r*.3,z);m.rotation.y=rnd()*6;m.castShadow=m.receiveShadow=true}
 // Branching coral and brain coral
 const corM=[COL.pink,COL.peach,COL.lilac,COL.butter].map(c=>mat(c));
-for(let i=0;i<60;i++){const x=(rnd()-.5)*SIZE*1.2,z=(rnd()-.5)*SIZE*1.2;if(!free(x,z,1.5))continue;
+for(let i=0;i<60;i++){const x=(rnd()-.5)*SIZE*1.2,z=(rnd()-.5)*SIZE*1.2;if(!free(x,z,1.5)||!room(x,z,1.9))continue;
   const g=new T.Group();g.position.set(x,0,z);const cm=pick(corM);
   if(rnd()<.6){const n=3+Math.floor(rnd()*3);for(let k=0;k<n;k++){const a=k/n*6.28+rnd(),L=1+rnd()*1.4,tip=new T.Vector3(Math.cos(a)*L*.5,L,Math.sin(a)*L*.5);
       const b=M(new T.CylinderGeometry(.1,.17,L*1.1,4),cm,g,0,0,0);b.lookAt(tip);b.rotateX(Math.PI/2);b.position.copy(tip).multiplyScalar(.5);M(new T.IcosahedronGeometry(.2,0),cm,g,tip.x,tip.y,tip.z)}}
@@ -316,13 +344,22 @@ for(let i=0;i<60;i++){const x=(rnd()-.5)*SIZE*1.2,z=(rnd()-.5)*SIZE*1.2;if(!free
 // Starfish
 {const sh=new T.Shape();for(let k=0;k<10;k++){const a=k/10*6.283+Math.PI/2,r=k%2?.35:.9;k?sh.lineTo(Math.cos(a)*r,Math.sin(a)*r):sh.moveTo(Math.cos(a)*r,Math.sin(a)*r)}
   const sg=new T.ExtrudeGeometry(sh,{depth:.18,bevelEnabled:false});sg.rotateX(-Math.PI/2);const sms=[mat(0xff8a5c),mat(COL.pink),mat(COL.butter)];
-  for(let i=0;i<40;i++){const x=(rnd()-.5)*SIZE,z=(rnd()-.5)*SIZE;if(!free(x,z,1))continue;const m=M(sg,pick(sms),scene,x,.05,z);m.rotation.y=rnd()*6;m.scale.setScalar(.7+rnd()*.6)}}
+  for(let i=0;i<40;i++){const x=(rnd()-.5)*SIZE,z=(rnd()-.5)*SIZE;if(!free(x,z,1)||!room(x,z,1))continue;const m=M(sg,pick(sms),scene,x,.05,z);m.rotation.y=rnd()*6;m.scale.setScalar(.7+rnd()*.6)}}
 
+// Merge the scenery into 100 m tiles: a few draw calls per tile instead of hundreds of small meshes
+{const tiles=new Map(),noCast=new Set([roadM,dashM,curbM,...kelpMs]),_p=new T.Vector3();
+  for(const o of scene.children.slice(STATIC0)){if(!(o.isMesh||o.isGroup))continue;o.getWorldPosition(_p);const k=Math.floor(_p.x/100)+','+Math.floor(_p.z/100);
+    if(!tiles.has(k))tiles.set(k,new T.Group());tiles.get(k).add(o)}
+  for(const tg of tiles.values()){const b=bake(tg,noCast);tg.traverse(m=>{if(m.isMesh&&m.geometry.dispose)m.geometry.dispose()});scene.add(b)}}
 // Fish: faceted body plus a tail fin, nose along +x
 const fBody=new T.OctahedronGeometry(.5,0);fBody.scale(1.7,.85,.55);const fTail=new T.ConeGeometry(.42,.7,3);fTail.rotateZ(Math.PI/2);
 const fishMs=[0xffd34e,0xff8a5c,0x7fe7ff,0xfff3dc,COL.lilac].map(c=>mat(c,{emissive:0x111111}));
-const fish=[];for(let i=0;i<70;i++){const f=new T.Group(),fm=pick(fishMs);M(fBody,fm,f);M(fTail,fm,f,-1.05,0,0);
-  const school=i%7;f.userData={cx:(school-3)*35,cz:((school*37)%7-3)*35,r:10+rnd()*20,y:5+rnd()*14,sp:(.3+rnd()*.4)*(school%2?1:-1),a:rnd()*6.28};scene.add(f);fish.push(f)}
+const fishG=(()=>{const ni=g=>g.index?g.toNonIndexed():g.clone(),a=ni(fBody),b=ni(fTail).translate(-1.05,0,0),n=a.attributes.position.count+b.attributes.position.count,g=new T.BufferGeometry();
+  for(const at of['position','normal']){const arr=new Float32Array(n*3);arr.set(a.attributes[at].array);arr.set(b.attributes[at].array,a.attributes.position.count*3);g.setAttribute(at,new T.BufferAttribute(arr,3))}return g})();
+const fishIM=new T.InstancedMesh(fishG,mat(0xffffff,{emissive:0x111111}),70);fishIM.frustumCulled=false;scene.add(fishIM);
+const fishCs=[0xffd34e,0xff8a5c,0x7fe7ff,0xfff3dc,COL.lilac].map(c=>new T.Color(c));
+const fish=[];for(let i=0;i<70;i++){const f=new T.Object3D();fishIM.setColorAt(i,pick(fishCs));
+  const school=i%7;f.userData={cx:(school-3)*35,cz:((school*37)%7-3)*35,r:10+rnd()*20,y:5+rnd()*14,sp:(.3+rnd()*.4)*(school%2?1:-1),a:rnd()*6.28};fish.push(f)}
 
 // Light shafts
 // Light shafts: soft, flickering, fading toward the seafloor
@@ -332,7 +369,8 @@ const shaftM=new T.ShaderMaterial({uniforms:{uTime:U.uTime},transparent:true,dep
     void main(){float band=sin(vUv.x*25.+uTime*.7+vWP.x*.05)*.5+.5;band=mix(.35,1.,band*band);
       float flick=.75+.25*sin(uTime*1.3+vWP.z*.07)*sin(uTime*.9+vWP.x*.11);
       float a=pow(vUv.y,1.6)*band*flick*.09;gl_FragColor=vec4(vec3(.8,1.,.95)*a,a);}`});
-const shafts=[];for(let i=0;i<14;i++){const s=new T.Mesh(new T.CylinderGeometry(2,7,90,10,1,true),shaftM);s.position.set((rnd()-.5)*SIZE,40,(rnd()-.5)*SIZE);s.rotation.z=.25;scene.add(s);shafts.push(s)}
+const shafts=[];{const sg=new T.Group();for(let i=0;i<14;i++){const s=new T.Mesh(new T.CylinderGeometry(2,7,90,10,1,true),shaftM);s.position.set((rnd()-.5)*SIZE,40,(rnd()-.5)*SIZE);s.rotation.z=.25;sg.add(s)}
+  const b=bake(sg);for(const m of b.children)m.castShadow=m.receiveShadow=false;scene.add(b)}
 
 // Clamcar, low-poly
 const car=new T.Group();
@@ -357,6 +395,8 @@ for(let i=0;i<3;i++){const b=new T.Mesh(new T.BoxGeometry(.3,1.6,.1),trimM);b.ge
 const hub=new T.Mesh(new T.CylinderGeometry(.22,.28,.6,6),trimM);hub.rotation.x=Math.PI/2;hub.position.z=.2;prop.add(hub);
 const lamp=new T.PointLight(0xfff0b0,.8,22);lamp.position.set(0,1.6,3.5);car.add(lamp);
 car.traverse(m=>{if(m.isMesh)m.castShadow=true});
+{const st0=new T.Group();for(const c of [...car.children])if(c.isMesh&&!wheels.includes(c))st0.add(c);car.add(bake(st0));
+  const pb=bake(prop);while(prop.children.length)prop.remove(prop.children[0]);prop.add(pb)}
 scene.add(car);
 
 // Missions
@@ -382,7 +422,9 @@ const jobEl=document.getElementById('job'),toastEl=document.getElementById('toas
 bsEl.textContent=job.best;
 let toastT;
 function toast(msg){toastEl.textContent=msg;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),2600)}
-function spot(){for(let i=0;i<60;i++){const l=rp(LINES),d=(Math.random()-.5)*(SIZE-30),v=Math.random()<.5,x=v?l:d,z=v?d:l;if(Math.hypot(x-st.x,z-st.z)>70)return[x,z]}return[-st.x||100,-st.z||100]}
+// a pickup or drop-off spot on a road, clear of the hurdles, and preferably well away from the car
+function spot(){let fb=null;for(let i=0;i<120;i++){const l=rp(LINES),d=(Math.random()-.5)*(SIZE-30),v=Math.random()<.5,x=v?l:d,z=v?d:l;
+    if(obst.some(o=>o.hurdle&&Math.hypot(o.x-x,o.z-z)<9))continue;if(Math.hypot(x-st.x,z-st.z)>70)return[x,z];fb=fb||[x,z]}return fb||[LINES[2],LINES[0]]}
 function setMk(c){for(const m of [ring.material,beam.material,mkLight])m.color.set(c)}
 function newJob(){[job.tx,job.tz]=spot();job.phase='pickup';job.from=rp(PLACES);do job.to=rp(PLACES);while(job.to===job.from);job.what=rp(GOODS);
   pkg.visible=false;setMk(0xfff07a);mk.visible=arrow.visible=true;jobEl.hidden=false;showJob()}
@@ -550,7 +592,7 @@ function step(dt){
   const boosting=keys.boost&&st.boost>0.02&&st.v>2;
   if(boosting&&!wasBoost)sfx.boost();wasBoost=boosting;
   if(engG){const sp=Math.abs(st.v);engG.gain.setTargetAtTime(.05+sp/38*.1,ac.currentTime,.1);engO.frequency.setTargetAtTime(40+sp*2.6,ac.currentTime,.1)}
-  st.boost=Math.max(0,Math.min(1,st.boost+(boosting?-.45:.18)*dt));
+  st.boost=Math.max(0,Math.min(1,st.boost+(boosting?-.28:.22)*dt));
   const max=boosting?38:24,acc=(keys.up?18:0)-(keys.down?(st.v>0?30:12):0)+(boosting?30:0);
   st.v+=acc*dt;st.v-=st.v*0.9*dt;st.v=Math.max(-10,Math.min(max,st.v));
   if(!keys.up&&!keys.down&&Math.abs(st.v)<.3)st.v=0;
@@ -586,8 +628,7 @@ function step(dt){
   if(Math.random()<dt*6){const v=vents[Math.floor(Math.random()*vents.length)];bubble(v[0],0,v[1])}
   for(const b of bubbles){const u=b.userData;u.life-=dt;b.position.y+=u.v*dt;b.position.x+=Math.sin(t*3+b.id)*dt*.6;if(u.life<0)b.visible=false;else b.visible=true}
   // world life
-  for(const k of kelp)k.segs.forEach((s,i)=>{s.rotation.z=Math.sin(t*1.2+k.ph+i*.6)*.12;s.rotation.x=Math.cos(t*.9+k.ph+i*.5)*.08});
-  for(const f of fish){const u=f.userData;u.a+=u.sp*dt*20/u.r;f.position.set(u.cx+Math.cos(u.a)*u.r,u.y+Math.sin(t+u.a*3)*.6,u.cz+Math.sin(u.a)*u.r);f.rotation.y=-u.a-(u.sp>0?Math.PI:0)+Math.sin(t*10+u.a)*.15}
+  for(const f of fish){const u=f.userData;u.a+=u.sp*dt*20/u.r;f.position.set(u.cx+Math.cos(u.a)*u.r,u.y+Math.sin(t+u.a*3)*.6,u.cz+Math.sin(u.a)*u.r);f.rotation.y=-u.a-(u.sp>0?Math.PI:0)+Math.sin(t*10+u.a)*.15;f.updateMatrix();fishIM.setMatrixAt(fish.indexOf(f),f.matrix)}fishIM.instanceMatrix.needsUpdate=true;
     // camera
   const back=new T.Vector3(-Math.sin(st.a)*16,8+Math.abs(st.v)*.08,-Math.cos(st.a)*16).add(car.position);
   camPos.lerp(back,Math.min(1,3*dt));cam.position.copy(camPos);
@@ -598,17 +639,26 @@ function step(dt){
 }
 let mt=0;
 // Render resolution drops when frames run long and climbs back when there is headroom (keeps phones and tablets smooth)
+let qTier=0,fxAuto=false,hard=0;
 let qT=0,slow=0,pr=Math.min(devicePixelRatio,TOUCHY?1.25:1.5);const prMax=Math.min(devicePixelRatio,TOUCHY?1.5:2),ftR=new Float32Array(120);let ftI=0,ftN=0;
 function quality(raw){const ms=raw*1000;if(ms>1&&ms<200){ftR[ftI]=ms;ftI=(ftI+1)%120;ftN=Math.min(120,ftN+1)}
   qT+=raw;if(qT<1||ftN<60)return;qT=0;const s=Array.from(ftR.slice(0,ftN)).sort((a,b)=>a-b),iv=s[Math.floor(ftN*.2)],avg=s.reduce((a,b)=>a+b,0)/ftN;
-  let np=pr;if(avg>iv*1.35+1){if(++slow>=2){slow=0;np=Math.max(avg>33?.75:Math.min(1,devicePixelRatio),pr-.15)}}else{slow=0;if(avg<iv*1.12&&pr<prMax)np=Math.min(prMax,pr+.1)}
+  // the goal is at least 60 fps (or the display's own rate if it is slower): a check is slow when the average frame runs 15% over that
+  const tgt=Math.max(iv,1000/61),floor=avg>33?.75:Math.min(1,devicePixelRatio);
+  let np=pr;if(avg>tgt*1.15+.5){if(++slow>=2){slow=0;
+      if(pr>floor+.01)np=Math.max(floor,pr-.15);
+      // already at the lowest sharp resolution: switch off shadows, then the water post effect (once each, never back on mid-session)
+      // (only during play, and only after four slow seconds in a row, so a one-off hitch such as shaders compiling never costs the shadows)
+      else if(RUNNING()&&++hard>=2){hard=0;if(qTier===0){qTier=1;sun.castShadow=false}else if(qTier===1&&fx){qTier=2;fxAuto=true}}}}
+  // climb back only when frames really fit the budget (uniformly slow frames can look 'steady' to the refresh-rate estimate)
+  else{slow=0;hard=0;if(avg<iv*1.12&&avg<tgt*.95&&pr<prMax)np=Math.min(prMax,pr+.1)}
   if(Math.abs(np-pr)>.01){pr=np;renderer.setPixelRatio(pr);resize()}}
 const fpsEl=document.getElementById('fps');let fpsN=0,fpsT=0;
 function frameLoop(now){const raw=(now-last)/1000,dt=Math.min(.05,Math.max(0,raw));last=now;quality(raw);
   fpsN++;fpsT+=raw;if(fpsT>=.5){const v=Math.round(fpsN/fpsT);fpsEl.textContent=v+' fps';fpsEl.className='fps'+(v<30?' low':v<55?' mid':'');fpsN=0;fpsT=0}
   if(paused){}else if(startEl.hidden)step(dt);else{t+=dt;prop.rotation.z+=dt*3;const a=t*.2;cam.position.set(Math.sin(a)*40,18,Math.cos(a)*40);cam.lookAt(0,2,0)}
   U.uTime.value=t;U.uBoost.value+=((wasBoost&&startEl.hidden&&!paused?1:0)-U.uBoost.value)*Math.min(1,dt*5);
-  if(fx){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}
+  if(fx&&!fxAuto){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}
   else renderer.render(scene,cam);
   if((mt+=dt)>.1){mt=0;drawMini()}
   requestAnimationFrame(frameLoop)}

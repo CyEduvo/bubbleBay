@@ -146,7 +146,7 @@ When the serpent reaches you, it rears up, strikes, swallows the Clamcar and bur
 
 - **Watch the bottom of the screen.** Warning chips get bigger and brighter as obstacles get closer.
 - **Save boost** for when the red meter is high, not for the empty road at the start.
-- **Thread pearl lines.** Each pearl refills a quarter of the boost meter.
+- **Thread pearl lines.** Each pearl refills almost a third of the boost meter, and a full meter lasts about three and a half seconds.
 - **Ink Blast** is your panic button when the serpent is about to catch you.
 - **In an ambush,** move as soon as a mark appears under you. The jets are aimed where you're going to be.
 - **In caves,** you're safe from the serpent, so take risks for the gold pearls.
@@ -170,12 +170,15 @@ These constants near the top of each section in `chase.html` are easy to change:
 
 ## Performance
 
-- The scenery for each 50 m stretch of road is merged into one mesh per material, about 700 draw calls per frame instead of 2,700.
-- Kelp sways in the vertex shader.
-- New road is built one stretch per frame, and the timestep is lightly smoothed.
+Both games aim for at least 60 fps, on phones and tablets as well as computers.
+
+- **Few draw calls.** Scenery is merged into a handful of meshes: plain-coloured pieces share one vertex-coloured material, so a whole 50 m stretch of Serpent Chase road, or a 100 m tile of the Delivery town, costs only a few draw calls. Serpent Chase now issues about 85 draw calls per frame (was 387) and Delivery about 72 (was 839).
+- **Instancing.** The serpent's body plates, eyes and tentacles, and Delivery's 70 fish, are each drawn in one call. The serpent went from 212 meshes to 18.
+- **Work on the GPU.** Kelp sways in the vertex shader in both games.
+- **Lighter on touch devices.** Phones and tablets start at 1.25x resolution with a 1024 shadow map and a simpler post-effect buffer.
+- **Automatic quality.** When frames keep running slower than 60 fps, the game first lowers its render resolution (not below 1x), then turns off shadows, then the water post effect. It never steps back down mid-session, so there's no flicker between settings.
 - There's no frame cap, so the game runs at your display's refresh rate (120 Hz included).
-- Render resolution drops only when frames keep running long, and stays at 1x or above unless the game falls under 30 fps.
-- **G** turns off the post effects if you want a few more frames.
+- The water-effects switch is on **G** and in the pause menu, if you want a few more frames.
 
 ## Project files
 

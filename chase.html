@@ -293,17 +293,28 @@ const KEEP=new Set();const keep=g=>(KEEP.add(g),g);
 const groundM=mat(0xffffff,{vertexColors:true}),roadM=mat(COL.road),dashM=mat(COL.cream),curbM=mat(0xd8b27e);
 const roadGeo=keep(new T.PlaneGeometry(ROADW,CH)),dashGeo=keep(new T.CircleGeometry(.9,6));
 const pebG=[0,1,2].map(i=>keep(jit(new T.DodecahedronGeometry(.55+i*.1,0),.25)));
-const keepAll=g=>{g.traverse(m=>{if(m.isMesh){KEEP.add(m.geometry);m.castShadow=true;m.receiveShadow=true}});return g};
-// Merge a tree of meshes into one mesh per material (positions and normals only): far fewer draw calls
-const _bm=new T.Matrix4(),_bi=new T.Matrix4();
-function bake(src){src.updateMatrixWorld(true);_bi.copy(src.matrixWorld).invert();const B=new Map();
-  src.traverse(m=>{if(!m.isMesh)return;const g0=m.geometry,g=g0.index?g0.toNonIndexed():g0.clone();g.applyMatrix4(_bm.multiplyMatrices(_bi,m.matrixWorld));
-    if(!B.has(m.material))B.set(m.material,[]);B.get(m.material).push(g)});
+const keepAll=g=>{g.traverse(m=>{if(m.isMesh){KEEP.add(m.geometry);m.castShadow=!m.userData.noCast;m.receiveShadow=true}});return g};
+// Merge a tree of meshes into as few meshes as possible. Plain flat-shaded colours share one vertex-coloured material
+// (one draw call for a whole chunk of houses, rocks and kelp); glowing, textured and special materials keep their own.
+// Meshes listed in noCast go in a bucket of their own that casts no shadow.
+const _bm=new T.Matrix4(),_bi=new T.Matrix4(),vcMs={};
+function vcMat(r,met,sway){const k=r+'|'+met+(sway?'s':'');if(!vcMs[k]){const m=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:r,metalness:met,flatShading:true});
+  m.onBeforeCompile=sway?swayPatch:causticPatch;m.userData.vc=1;m.userData.sway=!!sway;vcMs[k]=m}return vcMs[k]}
+const plainStd=mt=>mt.isMeshStandardMaterial&&!mt.map&&!mt.transparent&&mt.side===T.FrontSide&&mt.flatShading&&mt.emissive.getHex()===0&&
+  (mt.userData.vc||(!mt.vertexColors&&(mt.onBeforeCompile===causticPatch||mt.onBeforeCompile===swayPatch)));
+function bake(src,noCast){src.updateMatrixWorld(true);_bi.copy(src.matrixWorld).invert();const B=new Map();
+  src.traverse(m=>{if(!m.isMesh)return;const mt=m.material,vc=plainStd(mt),nc=!!(noCast&&noCast.has(mt))||!!m.userData.noCast;
+    const tm=vc?vcMat(mt.roughness,mt.metalness,mt.userData.sway||mt.onBeforeCompile===swayPatch):mt,key=tm.uuid+(nc?'n':'');
+    let e=B.get(key);if(!e)B.set(key,e={mt:tm,nc,vc,gs:[]});
+    const g0=m.geometry,g=g0.index?g0.toNonIndexed():g0.clone();g.applyMatrix4(_bm.multiplyMatrices(_bi,m.matrixWorld));
+    if(vc&&!(mt.userData.vc&&g.attributes.color)){const n=g.attributes.position.count,cl=new Float32Array(n*3),c=mt.color;for(let i=0;i<n;i++){cl[i*3]=c.r;cl[i*3+1]=c.g;cl[i*3+2]=c.b}g.setAttribute('color',new T.BufferAttribute(cl,3))}
+    e.gs.push(g)});
   const out=new T.Group();
-  for(const [mt,gs] of B){let n=0;for(const g of gs)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;
-    for(const g of gs){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);o+=g.attributes.position.count;g.dispose()}
-    const bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(pos,3));bg.setAttribute('normal',new T.BufferAttribute(nor,3));bg.computeBoundingSphere();
-    const ms=new T.Mesh(bg,mt);ms.castShadow=ms.receiveShadow=true;out.add(ms)}
+  for(const e of B.values()){let n=0;for(const g of e.gs)n+=g.attributes.position.count;const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=e.vc?new Float32Array(n*3):null;let o=0;
+    const uv=!e.vc&&e.gs.every(g=>g.attributes.uv)?new Float32Array(n*2):null;// special shaders (light shafts) need their uvs
+    for(const g of e.gs){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(col)col.set(g.attributes.color.array,o*3);if(uv)uv.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count;g.dispose()}
+    const bg=new T.BufferGeometry();bg.setAttribute('position',new T.BufferAttribute(pos,3));bg.setAttribute('normal',new T.BufferAttribute(nor,3));if(col)bg.setAttribute('color',new T.BufferAttribute(col,3));if(uv)bg.setAttribute('uv',new T.BufferAttribute(uv,2));bg.computeBoundingSphere();
+    const ms=new T.Mesh(bg,e.mt);ms.castShadow=!e.nc;ms.receiveShadow=true;ms.userData.noCast=e.nc;out.add(ms)}
   return out}
 // Kelp sways in the vertex shader, so a whole forest costs a couple of draw calls
 function swayPatch(sh){causticPatch(sh);sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>\n',
@@ -315,6 +326,11 @@ const boneM=mat(0xe6dcc4,{roughness:.6});
 function groundH(x,z){const q=v=>Math.round(v*10)/10,ax=Math.abs(x);if(ax<HALFR+3)return 0;
   return hsh(q(x),q(z),1)*Math.min(1,(ax-HALFR-3)/6)*1.3-.15+Math.max(0,ax-70)*.18}
 const chunks=[];
+// footprints of everything placed beside the road (houses, kelp, rocks...), so new scenery never grows through old scenery,
+// including across chunk edges. Entries far behind are dropped as chunks are built.
+const occ=[];
+function spot(rad,x0,tries){for(let t=0;t<(tries||8);t++){const x=x0!==undefined?x0():null;if(x===null)break;const z=spot.z0+rnd()*CH;
+    if(!occ.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+rad)**2)){occ.push({x,z,r:rad});return[x,z]}}return null}
 // Scenery: the town, then after each sea cave a new stretch (kelp forest, glowing reef, then round again)
 const BIOMES=[
   {name:'Bubblebay',sub:'Back in town',water:0x0d3540,sand:COL.sand,sand2:COL.sand2,road:COL.road,houses:1,kelp:7,kh:6,rocks:6,coral:4,cs:1,crys:0,ribs:.5},
@@ -345,7 +361,8 @@ const crysP=[];for(let i=0;i<6;i++){const cg=new T.Group(),cm=crystMs[i%2],n=3+i
   for(let k=0;k<n;k++){const c=M(new T.OctahedronGeometry(.7,0),cm,cg,(rnd()-.5)*1.6,0,(rnd()-.5)*1.6);c.scale.set(.6,2+rnd()*2.5,.6);c.rotation.set((rnd()-.5)*.7,rnd()*3,(rnd()-.5)*.7);c.position.y=c.scale.y*.5}
   crysP.push(keepAll(bake(cg)))}
 const ribP=new T.Group();for(let k=0;k<6;k++){const rib=M(new T.TorusGeometry(5-k*.35,.35,4,8,Math.PI*.8),boneM,ribP,0,0,k*2);rib.rotation.set(0,Math.PI/2,Math.PI*.1)}const ribB=keepAll(bake(ribP));
-function makeChunk(ci){const z0=ci*CH,g=new T.Group(),sg=new T.Group();g.userData.ci=ci;
+function makeChunk(ci){const z0=ci*CH,g=new T.Group(),sg=new T.Group();g.userData.ci=ci;spot.z0=z0;
+  for(let i=occ.length-1;i>=0;i--)if(occ[i].z<z0-120)occ.splice(i,1);
   const ck=caveK(z0),Bm=BIOMES[biomeAt(z0)],sandA=ck?0x8d8170:Bm.sand,sandB=ck?0x6c6258:Bm.sand2;
   const geo=new T.PlaneGeometry(240,CH,24,5).toNonIndexed(),p=geo.attributes.position,cols=[];
   for(let i=0;i<p.count;i++)p.setZ(i,groundH(p.getX(i),z0+CH/2-p.getY(i)));
@@ -360,17 +377,17 @@ function makeChunk(ci){const z0=ci*CH,g=new T.Group(),sg=new T.Group();g.userDat
   else{
     // houses along both sides, facing the street, with a second row further back
     for(const side of[-1,1])for(const row of[0,1]){let zz=z0+2+rnd()*6;
-      while(zz<z0+CH-4){const P=pick(houseP),s=P.s,x=side*(HALFR+(row?32+rnd()*20:5)+s+rnd()*(row?10:6));
+      while(zz<z0+CH-4){const P=pick(houseP),s=P.s,x=side*(HALFR+(row?32+rnd()*20:7)+s+rnd()*(row?10:6));
         if((row&&rnd()<.35)||rnd()>Bm.houses){zz+=10;continue}
-        const b=P.g.clone();b.position.set(x,0,zz+s);b.rotation.y=side<0?Math.PI/2:-Math.PI/2;sg.add(b);zz+=s*2+3+rnd()*8}}
+        const b=P.g.clone();b.position.set(x,0,zz+s);b.rotation.y=side<0?Math.PI/2:-Math.PI/2;sg.add(b);occ.push({x,z:zz+s,r:s*1.25+1});zz+=s*2+3+rnd()*8}}
     const off=()=>{const sd=rnd()<.5?-1:1;return sd*(HALFR+2+rnd()*rnd()*70)};
-    for(let i=0;i<Bm.kelp;i++){const x=off(),z=z0+rnd()*CH;let par=new T.Group();par.position.set(x,0,z);sg.add(par);const n=Bm.kh-2+Math.floor(rnd()*(Bm.kh/2+3));
+    for(let i=0;i<Bm.kelp;i++){const p=spot(1.4,off);if(!p)continue;const [x,z]=p;let par=new T.Group();par.position.set(x,0,z);sg.add(par);const n=Bm.kh-2+Math.floor(rnd()*(Bm.kh/2+3));
       for(let j=0;j<n;j++){const s2=new T.Group();s2.position.y=j?2:0;s2.rotation.set((rnd()-.5)*.12,0,(rnd()-.5)*.14);M(stalkG,kelpMs[0],s2,0,1,0);const lf=M(leafG,kelpMs[j%2],s2,.35,1.2,0);lf.scale.set(.9,1.7,.25);lf.rotation.set(0,rnd()*6,.5);par.add(s2);par=s2}}
-    for(let i=0;i<Bm.rocks;i++){const RP=pick(rockP),r=RP.r,m=M(RP.geo,pick(rockMs),sg,off(),r*.3,z0+rnd()*CH);m.rotation.y=rnd()*6}
-    for(let i=0;i<Bm.coral;i++){const cg=pick(coralP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;cg.scale.setScalar(Bm.cs*(.7+rnd()*.7));sg.add(cg)}
-    for(let i=0;i<Bm.crys;i++){const cg=pick(crysP).clone();cg.position.set(off(),0,z0+rnd()*CH);cg.rotation.y=rnd()*6;cg.scale.setScalar(.8+rnd()*1.4);sg.add(cg)}
-    if(rnd()<Bm.ribs){const side=rnd()<.5?-1:1,rc=ribB.clone();rc.position.set(side*(HALFR+14+rnd()*20),0,z0+rnd()*CH);sg.add(rc)}}
-  const bk=bake(sg);for(const m of bk.children)if(m.material===dashM||m.material===curbM||kelpMs.includes(m.material))m.castShadow=false;g.add(bk);scene.add(g);chunks.push(g)}
+    for(let i=0;i<Bm.rocks;i++){const RP=pick(rockP),r=RP.r,p=spot(r*1.3+.3,off);if(!p)continue;const m=M(RP.geo,pick(rockMs),sg,p[0],r*.3,p[1]);m.rotation.y=rnd()*6}
+    for(let i=0;i<Bm.coral;i++){const sc=Bm.cs*(.7+rnd()*.7),p=spot(1.8*sc,off);if(!p)continue;const cg=pick(coralP).clone();cg.position.set(p[0],0,p[1]);cg.rotation.y=rnd()*6;cg.scale.setScalar(sc);sg.add(cg)}
+    for(let i=0;i<Bm.crys;i++){const sc=.8+rnd()*1.4,p=spot(1.6*sc,off);if(!p)continue;const cg=pick(crysP).clone();cg.position.set(p[0],0,p[1]);cg.rotation.y=rnd()*6;cg.scale.setScalar(sc);sg.add(cg)}
+    if(rnd()<Bm.ribs){const side=rnd()<.5?-1:1,p=spot(8,()=>side*(HALFR+14+rnd()*20));if(p){const rc=ribB.clone();rc.position.set(p[0],0,p[1]);sg.add(rc)}}}
+  const bk=bake(sg,new Set([dashM,curbM,...kelpMs]));g.add(bk);scene.add(g);chunks.push(g)}
 // Inside a sea cave: an arch of rock plates with gaps in the roof where sunbeams fall through
 function caveChunk(g,sg,z0,k){const S=k*CAVE;
   for(let s=0;s<10;s++){const zs=z0+2.5+s*5,hole=(s===2||s===7)&&hsh(s,z0,9)<.85;
@@ -429,6 +446,8 @@ car.rotation.order='YXZ';
 // Suspension rig: the shell rides on springs above the wheels, and the front wheels steer
 const bodyG=new T.Group();car.add(bodyG);
 for(const c of [...car.children]){if(c!==bodyG&&!wheels.includes(c))bodyG.add(c)}
+{const st0=new T.Group();for(const c of [...bodyG.children])if(c!==prop&&!c.isLight)st0.add(c);bodyG.add(bake(st0));
+  const pb=bake(prop);while(prop.children.length)prop.remove(prop.children[0]);prop.add(pb)}
 const wheelPiv=wheels.map(w=>{const p=new T.Group();p.position.copy(w.position);w.position.set(0,0,0);car.add(p);p.add(w);return p});
 const sus={y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0};let lastV=20,steerVis=0;
 const spring=(key,vkey,target,dt,k=140,d=13)=>{sus[vkey]+=((target-sus[key])*k-sus[vkey]*d)*dt;sus[key]+=sus[vkey]*dt};
@@ -463,7 +482,7 @@ const eyes=[];
 for(let k=0;k<11;k++){const r=k<2?1.25:.35+((k*37)%10)/10*.7,a=-1.1+((k*53)%23)/22*2.2,el=.15+((k*29)%17)/16*.75;
   const pos=new T.Vector3(Math.sin(a)*Math.cos(el),Math.sin(el),Math.cos(a)*Math.cos(el)).multiply(new T.Vector3(5.6,4.1,6.6)).add(new T.Vector3(0,1.8,-2.5));
   const e=new T.Group();e.position.copy(pos);e.lookAt(pos.clone().multiplyScalar(2).setY(pos.y+1));head.add(e);
-  M(new T.IcosahedronGeometry(r,1),k%4===3?eyeRM:eyeM,e);const pp=M(new T.BoxGeometry(r*.25,r*1.3,r*.3),pupM,e,0,0,r*.88);eyes.push({e,ph:k*1.7})}
+  eyes.push({e,ph:k*1.7,r,red:k%4===3})}
 // horns and fins
 for(const sx of[-1,1]){let par=head,p0=new T.Vector3(sx*3.6,4.2,-3);for(let k=0;k<4;k++){const h=M(new T.ConeGeometry(.9-k*.18,2.6,5),boneM,par,0,0,0);
     if(k===0)h.position.copy(p0);else h.position.set(0,2.2,0);h.rotation.set(-.55,0,sx*-.35);par=h}
@@ -471,17 +490,40 @@ for(const sx of[-1,1]){let par=head,p0=new T.Vector3(sx*3.6,4.2,-3);for(let k=0;
 // tentacles hanging from the jaw
 const tents=[];
 for(let k=0;k<8;k++){const a=k/7,x=-3.8+a*7.6,z=2+4.4*Math.sin(a*Math.PI);let par=new T.Group();par.position.set(x,-2,z);jaw.add(par);const sg=[];
-  for(let j=0;j<6;j++){const s2=new T.Group();s2.position.y=j?-1.3:0;M(new T.CylinderGeometry(.28-j*.04,.36-j*.04,1.4,4),tentM,s2,0,-.7,0);if(j%2)M(new T.IcosahedronGeometry(.16,0),pustM,s2,.25,-.6,0);par.add(s2);par=s2;sg.push(s2)}
-  tents.push({sg,ph:k*.9})}
+  const root=par;for(let j=0;j<6;j++){const s2=new T.Group();s2.position.y=j?-1.3:0;par.add(s2);par=s2;sg.push(s2)}
+  tents.push({sg,root,ph:k*.9})}
+// bake the still parts of the head and jaw
+{const hs=new T.Group();for(const c of [...head.children])if(c!==jaw&&!c.isLight&&!eyes.some(e=>e.e===c))hs.add(c);head.add(bake(hs));
+ const js=new T.Group();for(const c of [...jaw.children])if(c.isMesh)js.add(c);jaw.add(bake(js))}
+// instanced parts: one draw call per kind, matrices rebuilt each frame from the animated groups
+const _im=new T.Matrix4(),_im2=new T.Matrix4(),_iq=new T.Quaternion(),_iv=new T.Vector3(),_is=new T.Vector3();
+const mtx=(x,y,z,rx,ry,rz,sx,sy,sz)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy===undefined?sx:sy,sz===undefined?sx:sz));
+function imesh(geo,m,n,par){const im=new T.InstancedMesh(geo,m,n);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;par.add(im);return im}
+const eyeG1=new T.IcosahedronGeometry(1,1),boxG1=new T.BoxGeometry(1,1,1);
+const nRed=eyes.filter(e=>e.red).length,eyeIM=imesh(eyeG1,eyeM,eyes.length-nRed,head),eyeRIM=imesh(eyeG1,eyeRM,nRed,head),pupIM=imesh(boxG1,pupM,eyes.length,head);
+for(const e of eyes){e.lm=mtx(0,0,0,0,0,0,e.r);e.lp=mtx(0,0,e.r*.88,0,0,0,e.r*.25,e.r*1.3,e.r*.3)}
+const tentIM=imesh(new T.CylinderGeometry(.75,1,1.4,4),tentM,tents.length*6,jaw),tpIM=imesh(new T.IcosahedronGeometry(.16,0),pustM,tents.length*3,jaw);
+const tentL=[0,1,2,3,4,5].map(j=>mtx(0,-.7,0,0,0,0,.36-j*.04,1,.36-j*.04)),tpL=mtx(.25,-.6,0,0,0,0,1);
+function syncHead(){let a=0,b=0;eyes.forEach((e,i)=>{e.e.updateMatrix();_im.multiplyMatrices(e.e.matrix,e.lm);(e.red?eyeRIM:eyeIM).setMatrixAt(e.red?b++:a++,_im);_im.multiplyMatrices(e.e.matrix,e.lp);pupIM.setMatrixAt(i,_im)});
+  eyeIM.instanceMatrix.needsUpdate=eyeRIM.instanceMatrix.needsUpdate=pupIM.instanceMatrix.needsUpdate=true;
+  let ti=0,pi=0;for(const tn of tents){tn.root.updateMatrix();_im2.copy(tn.root.matrix);tn.sg.forEach((s,j)=>{s.updateMatrix();_im2.multiply(s.matrix);_im.multiplyMatrices(_im2,tentL[j]);tentIM.setMatrixAt(ti++,_im);if(j%2){_im.multiplyMatrices(_im2,tpL);tpIM.setMatrixAt(pi++,_im)}})}
+  tentIM.instanceMatrix.needsUpdate=tpIM.instanceMatrix.needsUpdate=true}
 head.scale.setScalar(1.45);
 // body: a long chain of lumpy plates, spines, glowing pustules and the odd extra eye
-const body=[],pustG=new T.IcosahedronGeometry(.35,0);
-for(let i=0;i<36;i++){const r=Math.max(1.3,5.4-i*.12),g=new T.Group();
-  M(jit(new T.IcosahedronGeometry(r,1),r*.28),i%2?skinM:skin2M,g);
-  if(i%2===0){const sp=M(new T.ConeGeometry(r*.32,r*1.5,4),spineM,g,0,r*.95,0);sp.rotation.x=-.5}
-  if(i%3===1)for(let k=0;k<3;k++){const a=k*2.1+i;M(pustG,pustM,g,Math.cos(a)*r*.92,((k*7)%3-1)*r*.3,Math.sin(a)*r*.92)}
-  if(i%6===3){const ex=(i%12===3?1:-1)*r*.85;const e=M(new T.IcosahedronGeometry(r*.3,1),eyeM,g,ex,r*.3,0);M(new T.BoxGeometry(r*.07,r*.4,r*.1),pupM,g,ex*1.3,r*.3,0)}
-  const gb=bake(g);serp.add(gb);body.push({g:gb,r})}
+const body=[],pustG=new T.IcosahedronGeometry(.35,0),NB=36;
+// two lumpy plate shapes (the second one turned before the lumps go on, so the plates don't all match)
+const plA=jit(new T.IcosahedronGeometry(1,1),.28),plB=jit(new T.IcosahedronGeometry(1,1).rotateY(.6).rotateX(.4),.28);
+const parts=[];// {im,list:[[segment,local matrix]]}
+const part=(geo,m)=>{const p={geo,m,list:[]};parts.push(p);return p};
+const pA=part(plA,skin2M),pB=part(plB,skinM),pSp=part(new T.ConeGeometry(.32,1.5,4),spineM),pPu=part(pustG,pustM),pEy=part(eyeG1,eyeM),pPp=part(boxG1,pupM);
+for(let i=0;i<NB;i++){const r=Math.max(1.3,5.4-i*.12),g=new T.Object3D();
+  (i%2?pB:pA).list.push([i,mtx(0,0,0,0,i*1.3,0,r)]);
+  if(i%2===0)pSp.list.push([i,mtx(0,r*.95,0,-.5,0,0,r)]);
+  if(i%3===1)for(let k=0;k<3;k++){const a=k*2.1+i;pPu.list.push([i,mtx(Math.cos(a)*r*.92,((k*7)%3-1)*r*.3,Math.sin(a)*r*.92,0,0,0,1)])}
+  if(i%6===3){const ex=(i%12===3?1:-1)*r*.85;pEy.list.push([i,mtx(ex,r*.3,0,0,0,0,r*.3)]);pPp.list.push([i,mtx(ex*1.3,r*.3,0,0,0,0,r*.07,r*.4,r*.1)])}
+  body.push({g,r})}
+for(const p of parts)p.im=imesh(p.geo,p.m,p.list.length,serp);
+function syncBody(){for(const b of body)b.g.updateMatrix();for(const p of parts){p.list.forEach(([i,l],k)=>{_im.multiplyMatrices(body[i].g.matrix,l);p.im.setMatrixAt(k,_im)});p.im.instanceMatrix.needsUpdate=true}}
 serp.traverse(m=>{if(m.isMesh)m.castShadow=true});
 
 // ---- Obstacles and pearls ----
@@ -491,10 +533,10 @@ const icoV=(()=>{const p=new T.IcosahedronGeometry(1,0).attributes.position,seen
 const pearlG=keep(new T.IcosahedronGeometry(.6,1));
 const LANES=[-9,-4.5,0,4.5,9];
 const obP={urchin:(()=>{const g=new T.Group();M(new T.IcosahedronGeometry(1.1,0),urchinM,g,0,1.15,0);
-    for(const dir of icoV){if(dir.y<-.6)continue;const sp=M(spikeG,spikeM,g,dir.x*1.5,1.15+dir.y*1.5,dir.z*1.5);sp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir)}return keepAll(g)})(),
-  crates:(()=>{const g=new T.Group();for(const [px,py,pz,ry] of [[-.8,.75,0,.1],[.85,.75,.15,-.2],[0,2.2,0,.35]]){const c=M(jit(new T.BoxGeometry(1.5,1.5,1.5),.12),crateM,g,px,py,pz);c.rotation.y=ry;M(new T.BoxGeometry(1.56,.25,1.56),crateM2,c)}return keepAll(g)})(),
+    for(const dir of icoV){if(dir.y<-.6)continue;const sp=M(spikeG,spikeM,g,dir.x*1.5,1.15+dir.y*1.5,dir.z*1.5);sp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir)}return keepAll(bake(g))})(),
+  crates:(()=>{const g=new T.Group();for(const [px,py,pz,ry] of [[-.8,.75,0,.1],[.85,.75,.15,-.2],[0,2.2,0,.35]]){const c=M(jit(new T.BoxGeometry(1.5,1.5,1.5),.12),crateM,g,px,py,pz);c.rotation.y=ry;M(new T.BoxGeometry(1.56,.25,1.56),crateM2,c)}return keepAll(bake(g))})(),
   boulder:[0,1,2,3].map(i=>{const g=new T.Group(),m=M(jit(new T.IcosahedronGeometry(2.3,0),.9),rockMs[i%rockMs.length],g,0,1.7,0);m.scale.y=.9;return keepAll(g)}),
-  bone:(()=>{const g=new T.Group();for(let k=0;k<3;k++){const b=M(new T.ConeGeometry(.55,4.2-k,5),boneM,g,(k-1)*1.1,1.8-k*.3,0);b.rotation.z=(k-1)*-.35}return keepAll(g)})()};
+  bone:(()=>{const g=new T.Group();for(let k=0;k<3;k++){const b=M(new T.ConeGeometry(.55,4.2-k,5),boneM,g,(k-1)*1.1,1.8-k*.3,0);b.rotation.z=(k-1)*-.35}return keepAll(bake(g))})()};
 function makeOb(x,z,jump){let r,kind,g;
   if(jump){kind=Math.random()<.5?'urchin':'crates';g=obP[kind].clone();r=1.9}
   else if(Math.random()<.55){kind='boulder';g=obP.boulder[Math.floor(Math.random()*4)].clone();r=2.5}
@@ -504,7 +546,7 @@ const goldM=mat(0xffd76e,{roughness:.2,metalness:.4,emissive:0xffa820,emissiveIn
 function makePearl(x,z,gold){const m=new T.Mesh(pearlG,gold?goldM:pearlM);m.position.set(x,1.4,z);m.castShadow=true;if(gold)m.scale.setScalar(1.3);scene.add(m);pearls.push({m,x,z,alive:true,gold})}
 // Difficulty steps up every 500 m: rows get closer together, more lanes get blocked, fewer things can be jumped
 const STEP=500,lvlOf=z=>Math.floor(z/STEP);
-function rules(l){return{gapM:Math.max(13,46-l*7),two:Math.min(.65,l*.16),three:l>=4?Math.min(.35,(l-3)*.1):0,jump:Math.max(.45,.75-l*.06)}}
+function rules(l){return{gapM:Math.max(18,50-l*5),two:Math.min(.5,l*.11),three:l>=5?Math.min(.22,(l-4)*.07):0,jump:Math.max(.5,.78-l*.05)}}
 let nextRow=70,lastLvl=0,lvlT;
 function spawnRow(z){const R=rules(lvlOf(z)),ck=caveK(z),free=[0,1,2,3,4].sort(()=>Math.random()-.5),roll=Math.random(),n=ck?(roll<.25&&lvlOf(z)>=2?2:1):roll<R.three?3:roll<R.three+R.two?2:1;
   for(let k=0;k<n;k++){const li=free.pop();makeOb(LANES[li]+(Math.random()-.5)*1.4,z,Math.random()<R.jump)}
@@ -960,7 +1002,7 @@ function step(dt){
   const boosting=keys.boost&&st.boost>.02;
   if(boosting&&!wasBoost)sfx.boost();wasBoost=boosting;
   for(const k in active)active[k]=Math.max(0,active[k]-dt);recoil=Math.max(0,recoil-dt*.8);
-  st.boost=Math.max(0,Math.min(1,st.boost+(boosting?(active.tank>0?0:-.5):.05)*dt));
+  st.boost=Math.max(0,Math.min(1,st.boost+(boosting?(active.tank>0?0:-.28):.1)*dt));
   stun=Math.max(0,stun-dt);
   const target=B*(stun>0?.6:1)+(boosting?11:0);st.v+=(target-st.v)*Math.min(1,dt*2.5);
   const steer=((keys.right?1:0)-(keys.left?1:0))*(fw>.5?-1:1);
@@ -977,11 +1019,11 @@ function step(dt){
   for(const o of obs){if(!o.alive||st.y>o.h-.4)continue;const dx=st.x-o.x,dz=st.z-o.z;
     if(active.shield>0&&Math.hypot(dx,dz)<o.r+2.6){o.alive=false;o.passed=true;o.g.visible=false;sfx.smash();shake=Math.max(shake,.3);sus.vp+=2;stars(o.x,1.5,o.z,18,11,.6,1,1,1);
       for(let i=0;i<10;i++)puff(o.x,1,o.z,(RND()-.5)*12,3+RND()*4,(RND()-.3)*10,1);popAt(V3(st.x,4,st.z),'Smash!','p');continue}
-    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.7;stars(o.x,1.5,o.z,16,10,1,.65,.3,.9);popAt(V3(st.x,3.5,st.z),'Slowed!','h');sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=2.5;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
+    if(Math.hypot(dx,dz)<o.r+1.9){o.alive=false;o.g.visible=false;stun=.55;stars(o.x,1.5,o.z,16,10,1,.65,.3,.9);popAt(V3(st.x,3.5,st.z),'Slowed!','h');sus.vp+=6;sus.vr+=(Math.random()-.5)*10;sus.vy+=3;for(let i=0;i<12;i++)puff(o.x,1,o.z,(Math.random()-.5)*10,3+Math.random()*4,(Math.random()-.3)*8,1);gap-=2.5;shake=Math.max(shake,.7);sfx.bonk();for(let i=0;i<16;i++)bubble(o.x,1.5,o.z,i%2)}}
   for(const o of obs){if(o.passed||st.z<o.z+o.r)continue;o.passed=true;
-    if(o.alive&&Math.abs(st.x-o.x)<o.r+3.6){closeN++;st.boost=Math.min(1,st.boost+.08);const jumped=st.y>.6;popAt(V3(st.x,4,st.z),jumped?'Clean jump!':'Close call!','c');
+    if(o.alive&&Math.abs(st.x-o.x)<o.r+3.6){closeN++;st.boost=Math.min(1,st.boost+.12);const jumped=st.y>.6;popAt(V3(st.x,4,st.z),jumped?'Clean jump!':'Close call!','c');
       for(let i=0;i<10;i++)glowPS.spawn({x:st.x+(RND()-.5)*4,y:st.y+.5+RND()*2,z:st.z-1,vz:-14-RND()*8,life:.45,s0:.5,s1:.1,r:1,g:.95,b:.6,a:.9})}}
-  for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN+=p.gold?3:1;st.boost=Math.min(1,st.boost+(p.gold?.35:.25));if(p.gold)stars(p.x,1.4,p.z,22,9,1,.85,.4,1.3);else stars(p.x,1.4,p.z,22,9,.6,.95,1,1.2);glowPS.spawn({x:p.x,y:1.4,z:p.z,life:.35,s0:2,s1:6,r:.5,g:.9,b:1,a:.8});popAt(V3(p.x,3,p.z),p.gold?'+3 treasure':'+ boost','p');sfx.pearl()}}
+  for(const p of pearls){if(!p.alive)continue;if(Math.hypot(st.x-p.x,st.z-p.z)<2.3&&st.y<3.5){p.alive=false;pearlsN+=p.gold?3:1;st.boost=Math.min(1,st.boost+(p.gold?.4:.3));if(p.gold)stars(p.x,1.4,p.z,22,9,1,.85,.4,1.3);else stars(p.x,1.4,p.z,22,9,.6,.95,1,1.2);glowPS.spawn({x:p.x,y:1.4,z:p.z,life:.35,s0:2,s1:6,r:.5,g:.9,b:1,a:.8});popAt(V3(p.x,3,p.z),p.gold?'+3 treasure':'+ boost','p');sfx.pearl()}}
   stepCave(dt);
   if(awayOn)gap=Math.max(12,gap);else{const S=B+.55+Math.max(0,gap-30)*.3-Math.max(0,14-gap)*.06;gap=Math.min(42,gap+(st.v-S)*dt)}
   danger=Math.max(0,Math.min(1,(26-gap)/19))*(1-away);
@@ -1045,6 +1087,7 @@ function animate(dt){
     b.g.position.set(head.position.x*(1-k*.6)+Math.sin(t*1.4-i*.3)*(2+i*.28)*k+st.x*k*.4,(hy-4.5)*(1-k)+(6+wave*8.5+Math.sin(i*.25)*3)*k,hz-6-i*3.4);
     b.g.rotation.set(wave*.3,Math.sin(t-i*.2)*.3,0);
     const bp=state==='over'&&overT>1.15?(overT-1.15)*11:-99;b.g.scale.setScalar(1+.75*Math.exp(-((i-bp)**2)/2.5))}
+  syncBody();syncHead();
   if(Math.random()<dt*4)bubble(head.position.x+(Math.random()-.5)*6,hy-2,hz+8,true);
   // world life
   for(const p of pearls){p.m.rotation.y+=dt*2;p.m.position.y=1.4+Math.sin(t*3+p.z)*.25}
@@ -1087,10 +1130,19 @@ function animate(dt){
 // drops when frames run long and climbs back when there is headroom
 // The display's frame interval is estimated from a low percentile of recent frame times (one odd short frame can't fool it).
 // Resolution only drops after two slow checks in a row, never below 1x unless the game is really struggling (<30 fps)
+let qTier=0,fxAuto=false,hard=0;
 let dtS=1/60,qT=0,slow=0,pr=Math.min(devicePixelRatio,TOUCHY?1.25:1.5);const prMax=Math.min(devicePixelRatio,TOUCHY?1.5:2),ftR=new Float32Array(120);let ftI=0,ftN=0;
 function quality(raw){const ms=raw*1000;if(ms>1&&ms<200){ftR[ftI]=ms;ftI=(ftI+1)%120;ftN=Math.min(120,ftN+1)}
   qT+=raw;if(qT<1||ftN<60)return;qT=0;const s=Array.from(ftR.slice(0,ftN)).sort((a,b)=>a-b),iv=s[Math.floor(ftN*.2)],avg=s.reduce((a,b)=>a+b,0)/ftN;
-  let np=pr;if(avg>iv*1.35+1){if(++slow>=2){slow=0;np=Math.max(avg>33?.75:Math.min(1,devicePixelRatio),pr-.15)}}else{slow=0;if(avg<iv*1.12&&pr<prMax)np=Math.min(prMax,pr+.1)}
+  // the goal is at least 60 fps (or the display's own rate if it is slower): a check is slow when the average frame runs 15% over that
+  const tgt=Math.max(iv,1000/61),floor=avg>33?.75:Math.min(1,devicePixelRatio);
+  let np=pr;if(avg>tgt*1.15+.5){if(++slow>=2){slow=0;
+      if(pr>floor+.01)np=Math.max(floor,pr-.15);
+      // already at the lowest sharp resolution: switch off shadows, then the water post effect (once each, never back on mid-session)
+      // (only during play, and only after four slow seconds in a row, so a one-off hitch such as shaders compiling never costs the shadows)
+      else if(RUNNING()&&++hard>=2){hard=0;if(qTier===0){qTier=1;sun.castShadow=false}else if(qTier===1&&fx){qTier=2;fxAuto=true}}}}
+  // climb back only when frames really fit the budget (uniformly slow frames can look 'steady' to the refresh-rate estimate)
+  else{slow=0;hard=0;if(avg<iv*1.12&&avg<tgt*.95&&pr<prMax)np=Math.min(prMax,pr+.1)}
   if(Math.abs(np-pr)>.01){pr=np;renderer.setPixelRatio(pr);resize()}}
 const fpsEl=document.getElementById('fps');let fpsN=0,fpsT=0;
 function frameLoop(now){const raw=(now-last)/1000;last=now;quality(raw);
@@ -1101,7 +1153,7 @@ function frameLoop(now){const raw=(now-last)/1000;last=now;quality(raw);
     else if(state==='over'){overT+=dt;st.v-=st.v*Math.min(1,dt*5);st.z+=st.v*dt;if(overT>3.4&&overEl.hidden){overEl.hidden=false;pauseBtn.hidden=true}}
     else{st.v=0;danger=.25}
     world();animate(dt);drawWarn()}
-  if(fx){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}
+  if(fx&&!fxAuto){renderer.setRenderTarget(rt);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(postScene,postCam)}
   else renderer.render(scene,cam);
   requestAnimationFrame(frameLoop)}
 requestAnimationFrame(frameLoop);
