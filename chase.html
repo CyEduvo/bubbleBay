@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#030f13">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
 <script>/* touch devices get the app layout: the game fills the screen, no page around it */
 (function(){var d=document.documentElement,m=function(q){return matchMedia(q).matches};
-if(m('(pointer:coarse)')||(navigator.maxTouchPoints>1&&!m('(hover:hover)')))d.classList.add('app','touchy');if(self!==top)d.classList.add('embed')})()</script>
+if(m('(pointer:coarse)')||(navigator.maxTouchPoints>1&&!m('(hover:hover)'))){d.classList.add('app','touchy');if(Math.min(screen.width,screen.height)<600)d.classList.add('phone')}if(self!==top)d.classList.add('embed')})()</script>
 <title>Bubblebay serpent chase</title>
 <meta name="claude:search" content="A 3D low-poly endless chase game made with Three.js. You drive the Clamcar, a clam-shell car, nonstop toward the camera down a seafloor street while a gigantic many-eyed eldritch sea serpent with gaping jaws chases you from behind. Steer, jump urchins and crates, boost, collect pearls and survive as long as you can. Like an endless runner or boulder-chase level.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -165,6 +166,15 @@ html.app .frame{height:100%;min-height:0;border:0;border-radius:0;box-shadow:non
 .pad.on .lb,.pad.used .lb{opacity:0}
 @media (min-width:768px) and (min-height:600px){html.app .pad{width:220px;height:96px;margin:0 0 -48px -110px;left:calc(max(12px,env(safe-area-inset-left)) + 110px);bottom:calc(var(--hb) + env(safe-area-inset-bottom) + 48px)}html.app .knob{width:78px;height:78px;margin:-39px 0 0 -39px}html.app .pad .ar{width:40px;height:40px;margin-top:-20px}}
 .steerzone{--hb:58px}
+/* ---- Phones play in landscape: held upright, a rotate screen covers the game (and a running game pauses) ---- */
+.rotate{display:none;position:absolute;inset:0;z-index:30;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,#124f5a,#030f13 75%);color:#f4fbf8;touch-action:none}
+@media (orientation:portrait){html.phone .rotate{display:grid}}
+.rotate .rt{font:700 26px/1.15 Fredoka,sans-serif;color:#f3dca4;margin-top:6px;text-shadow:0 3px 0 #0008}
+.rotate p{margin:10px auto 0;max-width:26ch;opacity:.85;font-size:16px}
+.phoneic{width:132px;height:132px;overflow:visible}
+.phoneic .ph{transform-origin:60px 60px;animation:tilt 2.4s ease-in-out infinite}
+@keyframes tilt{0%,20%{transform:rotate(0)}45%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.phoneic .ph{animation:none;transform:rotate(-90deg)}}
 </style>
 </head>
 <body>
@@ -210,6 +220,12 @@ html.app .frame{height:100%;min-height:0;border:0;border-radius:0;box-shadow:non
     <div class="sgrid"><div><b id="oD">0</b><span>metres</span></div><div><b id="oL">1</b><span>level</span></div><div><b id="oP">0</b><span>pearls</span></div><div><b id="oC">0</b><span>close calls</span></div></div>
     <p class="best" id="overT"></p><button class="btn" id="again">Run again</button></div></div>
   <div class="start" id="start"><div><div class="logo">Bubblebay</div><p class="tag">Something ancient woke up beneath the town. Floor it in the Clamcar and don't let it catch you.</p><div class="tips"><span><i class="tj"></i>Jump the yellow</span><span><i class="td"></i>Dodge the red</span><span><span class="pearl"></span>Pearls refill boost</span><span><span class="to"></span>Orbs give power-ups</span></div><button class="btn" id="play">Run</button><div class="best" id="bestT"></div></div></div>
+  <div class="rotate" id="rotate" role="alert"><div>
+    <svg class="phoneic" viewBox="0 0 120 120" aria-hidden="true"><g class="ph"><rect x="38" y="14" width="44" height="92" rx="9" fill="#0b3d47" stroke="#f3dca4" stroke-width="4"/><rect x="44" y="24" width="32" height="70" rx="3" fill="#2a9fb0"/>
+      <g transform="translate(60 66) rotate(90) scale(.55)"><rect x="-17" y="6" width="8" height="8" rx="2.5" fill="#3d3656"/><rect x="9" y="6" width="8" height="8" rx="2.5" fill="#3d3656"/><polygon points="-21,7 -15,-5 0,-10 15,-5 21,7" fill="#ff7b8a"/><polygon points="-15,-5 0,-10 15,-5 0,0" fill="#ffb0be"/><rect x="-22" y="5" width="44" height="5" rx="2" fill="#ffd76e"/>
+        <circle cx="-5" cy="-14" r="3.6" fill="#fff"/><circle cx="5" cy="-14" r="3.6" fill="#fff"/><circle cx="-5" cy="-13.4" r="1.6" fill="#3d3656"/><circle cx="5" cy="-13.4" r="1.6" fill="#3d3656"/></g></g>
+      <path class="arc" d="M96 34a44 44 0 0 1 6 40" fill="none" stroke="#f3dca4" stroke-width="4" stroke-linecap="round"/><path class="arc" d="M96 70l6 6 5-8" fill="none" stroke="#f3dca4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="rt">Turn your phone sideways</div><p>Bubblebay is played in landscape. Hold your phone sideways to drive.</p></div></div>
 </div>
 <div class="legend">
   <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd> steer</span><span><kbd>Shift</kbd> bubble boost</span><span><kbd>Space</kbd> jump</span>
@@ -768,11 +784,17 @@ function begin(){clearWorld();seed=11+Math.floor(Math.random()*9999);Object.assi
   el=0;gap=36;danger=0;stun=0;shake=0;pearlsN=0;sx=0;lunge=0;overT=0;nextRow=70;lastLvl=0;clearPows();nextPowZ=170;recoil=0;active.shield=active.tank=active.magnet=0;lvlEl.classList.remove('on');nextRoar=6;nextGrowl=3;roarT=0;snapA=0;snapCD=1;flash=0;kick=0;car.visible=true;closeN=0;popsEl.innerHTML='';bubPS.clear();dustPS.clear();glowPS.clear();starPS.clear();lastV=20;Object.assign(sus,{y:0,vy:0,p:0,vp:0,r:0,vr:0,sq:1,vsq:0});camSm.set(0,9.5,0);lookSm.set(0,4,0);for(const d of dust)d.visible=false;clearDebris();for(const b of body)b.g.scale.setScalar(1);resetAmbush();resetCave();
   state='run';startEl.hidden=overEl.hidden=true;muteBtn.hidden=pauseBtn.hidden=false;
   initAudio();if(ac&&ac.state!=='running')ac.resume();setMute(muted);cv.focus()}
+// Phones play in landscape. Where the browser allows it (Android, in full screen) the screen is locked sideways;
+// elsewhere (iPhone) the rotate screen covers the game, and turning the phone upright mid-run pauses it.
+const isPhone=document.documentElement.classList.contains('phone'),portraitQ=matchMedia('(orientation: portrait)');
+function lockLandscape(){if(!isPhone)return;try{const o=screen.orientation;if(o&&o.lock){const p=o.lock('landscape');if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
+const onOrient=()=>{if(isPhone&&portraitQ.matches&&RUNNING()&&!paused)setPause(true)};
+if(portraitQ.addEventListener)portraitQ.addEventListener('change',onOrient);else if(portraitQ.addListener)portraitQ.addListener(onOrient);
 // ---- Full screen ----
 const fsBtn=document.getElementById('fsBtn'),fsIc=document.getElementById('fsIc');let realFS=false;
 const inFS=()=>document.fullscreenElement||document.webkitFullscreenElement;
 function setFS(on){frame.classList.toggle('imm',on);document.documentElement.style.overflow=on?'hidden':'';
-  try{if(on&&!inFS()){const rq=frame.requestFullscreen||frame.webkitRequestFullscreen;const p=rq&&rq.call(frame);if(p&&p.catch)p.catch(()=>{})}
+  try{if(on&&!inFS()){const rq=frame.requestFullscreen||frame.webkitRequestFullscreen;const p=rq&&rq.call(frame);if(p&&p.then)p.then(lockLandscape,()=>{});else lockLandscape()}
     else if(!on&&inFS()){const ex=document.exitFullscreen||document.webkitExitFullscreen;const p=ex&&ex.call(document);if(p&&p.catch)p.catch(()=>{})}}catch(e){}
   try{if(self!==top)parent.postMessage({bubblebay:'imm',on:on},'*')}catch(e){}
   fsBtn.setAttribute('aria-label',on?'Exit full screen':'Full screen');fsIc.setAttribute('d',on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');cv.focus()}

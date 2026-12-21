@@ -37,7 +37,9 @@ Both games work on phones and tablets. On a touch screen the game fills the whol
 | Hopping Clamcar (**Jump**) | Tap to jump. In Serpent Chase it pulses yellow when something you should jump is coming. |
 | Green and pink chevrons (**Go**, **Brake**) | Delivery only: drive forward, brake and reverse. |
 
-The game pauses by itself when you switch apps or lock the screen. The pause menu has the water-effects switch, and in Delivery also **Skip this job** and **Back to start**. Turn a phone sideways for the widest view.
+The game pauses by itself when you switch apps or lock the screen. The pause menu has the water-effects switch, and in Delivery also **Skip this job** and **Back to start**.
+
+**Phones play in landscape.** On Android the screen locks sideways once the game goes full screen. iPhone browsers don't let a website lock the screen, so a phone held upright gets a "Turn your phone sideways" screen instead, and a run pauses if you turn the phone upright mid-game. Added to the home screen, Bubblebay opens full screen in landscape. Tablets can be held either way.
 
 > Pressing **Play** switches to full screen. Press **F** to leave or re-enter it. If the browser blocks full screen, the game fills the window instead.
 
@@ -186,5 +188,6 @@ Both games aim for at least 60 fps, on phones and tablets as well as computers.
 index.html       game picker (#delivery / #chase)
 delivery.html    Delivery
 chase.html       Serpent Chase
+manifest.webmanifest  home-screen app settings (full screen, landscape)
 docs/images/     screenshots and diagrams used in this README
 ```

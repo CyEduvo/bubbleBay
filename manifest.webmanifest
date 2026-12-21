@@ -1,0 +1,11 @@
+{
+  "name": "Bubblebay",
+  "short_name": "Bubblebay",
+  "description": "Two low-poly underwater driving games: Delivery and Serpent Chase.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#030f13",
+  "theme_color": "#030f13"
+}
