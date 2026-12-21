@@ -28,11 +28,11 @@ GitHub Pages works too: point it at the `main` branch.
 
 ### Phones and tablets
 
-Both games work on phones and tablets. On a touch screen the game fills the whole screen and shows on-screen buttons drawn in the Clamcar's colours:
+Both games work on phones and tablets. On a touch screen the game fills the whole screen and shows a steering pad and buttons drawn in the Clamcar's colours:
 
 | Button | What it does |
 |---|---|
-| Sand arrows | Steer left and right. Slide your thumb between them without lifting it. |
+| Steering pad (bottom left) | Put your thumb anywhere in the lower left of the screen and the pad jumps under it. Drag left or right to steer: a short drag for a gentle turn, a full drag for a sharp one. Let go to straighten up. |
 | Propeller (**Boost**) | Hold to bubble-boost. The ring around it shows how much boost is left. |
 | Hopping Clamcar (**Jump**) | Tap to jump. In Serpent Chase it pulses yellow when something you should jump is coming. |
 | Green and pink chevrons (**Go**, **Brake**) | Delivery only: drive forward, brake and reverse. |
