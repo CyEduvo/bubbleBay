@@ -53,6 +53,7 @@ The game pauses by itself when you switch apps or lock the screen. The pause men
 2. **Drive into the beacon** to pick up the package. It appears on the car's roof, and the beacon turns mint green at the drop-off.
 3. **Deliver it before the timer runs out.** Faster deliveries score more. If you run out of time, the package goes soggy and you get a new job.
 4. **Use the minimap** (top right) to plan a route through the streets.
+5. **Jump the urchins and crates** on the roads. A clean jump gives a **Clean jump!** and refills almost a third of your boost.
 
 <img src="docs/images/controls-delivery.svg" alt="Delivery controls: W/S drive, A/D steer, Shift boost, Space jump, N skip job, R reset, P/M/F/G pause, mute, full screen, effects" width="640">
 
@@ -78,7 +79,7 @@ The Clamcar drives on its own, toward the camera. The serpent is always behind i
   - **✕ Dodge**: a boulder or bone spire. You can't jump it, so steer around it.
   - **★ name**: a power-up orb.
 
-Hitting an obstacle slows you down and lets the serpent close in. Passing one closely gives a **Close call!** and a little boost.
+Hitting an obstacle slows you down and lets the serpent close in. Passing one closely gives a **Close call!** and a little boost. Jumping cleanly over a yellow-warning obstacle gives a **Clean jump!** and a quarter of the boost meter, and back-to-back clean jumps without a hit give even more (up to 40% each).
 
 ### 3. Pearls, boost and power-ups
 
@@ -148,6 +149,7 @@ When the serpent reaches you, it rears up, strikes, swallows the Clamcar and bur
 
 - **Watch the bottom of the screen.** Warning chips get bigger and brighter as obstacles get closer.
 - **Save boost** for when the red meter is high, not for the empty road at the start.
+- **Jump everything you can.** Clean jumps refill boost faster than close calls, and a jump streak pays more each time.
 - **Thread pearl lines.** Each pearl refills almost a third of the boost meter, and a full meter lasts about three and a half seconds.
 - **Ink Blast** is your panic button when the serpent is about to catch you.
 - **In an ambush,** move as soon as a mark appears under you. The jets are aimed where you're going to be.
